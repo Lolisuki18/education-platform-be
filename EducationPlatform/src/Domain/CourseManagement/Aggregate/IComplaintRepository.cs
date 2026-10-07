@@ -15,6 +15,12 @@ namespace Domain.CourseManagement.Aggregate
             int pageSize = 10,
             CancellationToken cancellationToken = default);
 
+        /// <summary>How many complaints match the same filters as <see cref="GetComplaintsAsync"/>.</summary>
+        Task<int> CountComplaintsAsync(
+            ComplaintStatus? complaintStatus,
+            Guid? teacherId,
+            CancellationToken cancellationToken = default);
+
         Task<IEnumerable<Complaint>> GetApprovedByCoursesAsync(Guid courseId, CancellationToken cancellationToken = default);
 
         void CreateComplaint(Complaint complaint);

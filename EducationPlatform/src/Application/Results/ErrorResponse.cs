@@ -1,5 +1,6 @@
 namespace Application.Results
 {
+    [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter))]
     public enum ErrorCode
     {
         Unauthorized = 401,

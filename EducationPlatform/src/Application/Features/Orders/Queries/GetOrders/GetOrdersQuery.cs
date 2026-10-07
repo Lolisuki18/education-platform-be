@@ -10,7 +10,7 @@ using Domain.OrderManagement.Aggregate;
 
 namespace Application.Features.Orders.Queries.GetOrders
 {
-    public class GetOrdersQuery : IRequest<IEnumerable<OrderDTO>>
+    public class GetOrdersQuery : IRequest<PagedResult<OrderDTO>>
     {
         public OrderStatus? OrderStatus { get; set; }
         private int _pageIndex = 1;
@@ -27,7 +27,7 @@ namespace Application.Features.Orders.Queries.GetOrders
         }
     }
 
-    public class GetOrdersQueryHandler : IRequestHandler<GetOrdersQuery, IEnumerable<OrderDTO>>
+    public class GetOrdersQueryHandler : IRequestHandler<GetOrdersQuery, PagedResult<OrderDTO>>
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly IMapper _mapper;
@@ -40,7 +40,7 @@ namespace Application.Features.Orders.Queries.GetOrders
             _currentUser = currentUser;
         }
 
-        public async Task<IEnumerable<OrderDTO>> Handle(GetOrdersQuery request, CancellationToken cancellationToken)
+        public async Task<PagedResult<OrderDTO>> Handle(GetOrdersQuery request, CancellationToken cancellationToken)
         {
             if (!_currentUser.Id.HasValue || string.IsNullOrEmpty(_currentUser.Role))
                 throw new AuthenticateException("User must be authenticated.");
@@ -55,19 +55,14 @@ namespace Application.Features.Orders.Queries.GetOrders
             // Student scoping
             Guid? studentId = role == Role.Student ? _currentUser.Id : null;
 
-            var list = await _unitOfWork
-                .GetRepository<IOrderRepository>()
-                .GetOrders(
-                    request.OrderStatus?.ToString(),
-                    request.PageIndex,
-                    request.PageSize,
-                    teacherId,
-                    studentId, cancellationToken);
+            var repository = _unitOfWork.GetRepository<IOrderRepository>();
+            var status = request.OrderStatus?.ToString();
 
-            if (list == null || !list.Any())
-                throw new NotFoundException("Order list is not found or empty");
+            var list = await repository.GetOrders(status, request.PageIndex, request.PageSize, teacherId, studentId, cancellationToken);
+            var total = await repository.CountOrders(status, teacherId, studentId, cancellationToken);
 
-            var orders = _mapper.Map<IEnumerable<OrderDTO>>(list).ToList();
+            // No orders is an answer (an empty page), not an error
+            var orders = _mapper.Map<IEnumerable<OrderDTO>>(list ?? Enumerable.Empty<Domain.OrderManagement.Aggregate.Order>()).ToList();
 
             // Teachers and admins also see these orders; the payment link belongs to the student who created it
             foreach (var order in orders)
@@ -75,7 +70,13 @@ namespace Application.Features.Orders.Queries.GetOrders
                 order.CheckoutUrl = null;
             }
 
-            return orders;
+            return new PagedResult<OrderDTO>
+            {
+                Items = orders.AsReadOnly(),
+                PageIndex = request.PageIndex,
+                PageSize = request.PageSize,
+                TotalItems = total
+            };
         }
     }
 }

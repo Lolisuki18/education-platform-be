@@ -9,7 +9,7 @@ using MediatR;
 
 namespace Application.Features.StudentReview.Queries
 {
-    public class GetCourseReviewsQuery : IRequest<IEnumerable<CourseReviewDTO>>
+    public class GetCourseReviewsQuery : IRequest<PagedResult<CourseReviewDTO>>
     {
         public Guid CourseId { get; set; }
         private int _pageIndex = 1;
@@ -26,7 +26,7 @@ namespace Application.Features.StudentReview.Queries
         }
     }
 
-    public class GetCourseReviewsQueryHandler : IRequestHandler<GetCourseReviewsQuery, IEnumerable<CourseReviewDTO>>
+    public class GetCourseReviewsQueryHandler : IRequestHandler<GetCourseReviewsQuery, PagedResult<CourseReviewDTO>>
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly IMapper _mapper;
@@ -37,7 +37,7 @@ namespace Application.Features.StudentReview.Queries
             _mapper = mapper;
         }
 
-        public async Task<IEnumerable<CourseReviewDTO>> Handle(GetCourseReviewsQuery request, CancellationToken cancellationToken)
+        public async Task<PagedResult<CourseReviewDTO>> Handle(GetCourseReviewsQuery request, CancellationToken cancellationToken)
         {
             //1.Check is course exist
             var courseExist = await _unitOfWork.GetRepository<ICourseRepository>().GetByIdAsync(request.CourseId, cancellationToken);
@@ -45,9 +45,17 @@ namespace Application.Features.StudentReview.Queries
             if (courseExist == null) throw new NotFoundException($"Course not found.");
 
             //2. get list of reviews for that course
-            var reviews = await _unitOfWork.GetRepository<ICourseReviewRepository>()
-                .GetReviewsByCourseId(request.CourseId, request.PageIndex, request.PageSize, cancellationToken);
-            return _mapper.Map<IEnumerable<CourseReviewDTO>>(reviews);
+            var repository = _unitOfWork.GetRepository<ICourseReviewRepository>();
+            var reviews = await repository.GetReviewsByCourseId(request.CourseId, request.PageIndex, request.PageSize, cancellationToken);
+            var total = await repository.CountReviewsByCourseId(request.CourseId, cancellationToken);
+
+            return new PagedResult<CourseReviewDTO>
+            {
+                Items = _mapper.Map<IEnumerable<CourseReviewDTO>>(reviews).ToList().AsReadOnly(),
+                PageIndex = request.PageIndex,
+                PageSize = request.PageSize,
+                TotalItems = total
+            };
         }
     }
 }

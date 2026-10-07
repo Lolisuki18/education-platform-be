@@ -1,56 +1,87 @@
 using System;
 using System.IO;
-using System.Linq;
 using Application.Exceptions;
 
 namespace Application.Helpers
 {
+    /// <summary>
+    /// Checks of uploaded files, by what is inside them and not only by what their name claims. The platform
+    /// accepts two kinds of upload: pictures (thumbnails, complaint evidence) and lesson videos.
+    /// </summary>
     public static class FileValidator
     {
-        private static readonly string[] AllowedExtensions = { ".jpg", ".jpeg", ".png", ".pdf", ".mp4", ".doc", ".docx", ".zip" };
-        private const long MaxFileSize = 100 * 1024 * 1024; // 100MB
+        private const long MaxImageSize = 10 * 1024 * 1024; // 10MB
 
-        public static void Validate(Stream? stream, long length, string fileName)
+        /// <summary>
+        /// A picture that will be shown to other people (course thumbnail, complaint evidence): a JPEG or a PNG,
+        /// whose first bytes really are one. Everything else (a PDF, an archive, a script renamed to .jpg) is refused.
+        /// </summary>
+        public static void ValidateImage(Stream? stream, long length, string extension)
         {
             if (stream == null || length == 0)
                 return;
 
-            if (length > MaxFileSize)
-                throw new BadRequestException($"File size exceeds the limit of {MaxFileSize / 1024 / 1024}MB.");
+            if (length > MaxImageSize)
+                throw new BadRequestException($"An image cannot be larger than {MaxImageSize / 1024 / 1024}MB.");
 
-            var extension = Path.GetExtension(fileName).ToLowerInvariant();
-            if (string.IsNullOrEmpty(extension) || !AllowedExtensions.Contains(extension))
-                throw new BadRequestException("Invalid file type.");
+            var ext = extension.Trim().ToLowerInvariant();
+            if (!ext.StartsWith('.'))
+                ext = "." + ext;
 
-            // Verify magic bytes (signature check)
-            if (stream.CanSeek)
-            {
-                var position = stream.Position;
-                var header = new byte[8];
-                int bytesRead = stream.Read(header, 0, header.Length);
-                stream.Position = position; // Reset stream position
+            var isJpeg = ext is ".jpg" or ".jpeg";
+            var isPng = ext == ".png";
+            if (!isJpeg && !isPng)
+                throw new BadRequestException("The image must be a .jpg, .jpeg or .png file.");
 
-                if (bytesRead >= 4)
-                {
-                    bool isValid = false;
+            if (!stream.CanSeek)
+                return;
 
-                    // JPEG: FF D8 FF
-                    if (header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF) isValid = true;
-                    // PNG: 89 50 4E 47
-                    else if (header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47) isValid = true;
-                    // PDF: 25 50 44 46
-                    else if (header[0] == 0x25 && header[1] == 0x50 && header[2] == 0x44 && header[3] == 0x46) isValid = true;
-                    // ZIP / DOCX / OpenXML: 50 4B 03 04 (PK..)
-                    else if (header[0] == 0x50 && header[1] == 0x4B && header[2] == 0x03 && header[3] == 0x04) isValid = true;
-                    // OLE2 / DOC: D0 CF 11 E0
-                    else if (header[0] == 0xD0 && header[1] == 0xCF && header[2] == 0x11 && header[3] == 0xE0) isValid = true;
-                    // MP4 / QuickTime: check for 'ftyp' at offset 4
-                    else if (bytesRead >= 8 && header[4] == 0x66 && header[5] == 0x74 && header[6] == 0x79 && header[7] == 0x70) isValid = true;
+            var position = stream.Position;
+            var header = new byte[4];
+            var bytesRead = stream.Read(header, 0, header.Length);
+            stream.Position = position;
 
-                    if (!isValid)
-                        throw new BadRequestException("File content does not match the allowed extension types.");
-                }
-            }
+            var looksJpeg = bytesRead >= 3 && header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF;
+            var looksPng = bytesRead >= 4 && header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47;
+
+            if ((isJpeg && !looksJpeg) || (isPng && !looksPng))
+                throw new BadRequestException("The file content does not match its image type.");
+        }
+
+        /// <summary>
+        /// One chunk of a video upload. Only the first chunk starts with a file header, every later one is plain
+        /// video data, so the signature is checked on chunk 0 alone. The name of the chunk is not used (chunks are
+        /// stored by index and the extension is given when the upload is completed), so it is not checked either.
+        /// </summary>
+        public static void ValidateVideoChunk(Stream? stream, long length, int index)
+        {
+            if (stream == null || length == 0)
+                throw new BadRequestException("Empty chunk");
+
+            if (index != 0 || !stream.CanSeek)
+                return;
+
+            var position = stream.Position;
+            var header = new byte[8];
+            var bytesRead = stream.Read(header, 0, header.Length);
+            stream.Position = position;
+
+            if (!LooksLikeVideo(header, bytesRead))
+                throw new BadRequestException("File content is not a supported video (mp4, mov, webm or mkv).");
+        }
+
+        private static bool LooksLikeVideo(byte[] header, int bytesRead)
+        {
+            if (bytesRead < 8)
+                return false;
+
+            // MP4 / QuickTime: 'ftyp' at offset 4
+            var isoBaseMedia = header[4] == 0x66 && header[5] == 0x74 && header[6] == 0x79 && header[7] == 0x70;
+
+            // WebM / Matroska: EBML header 1A 45 DF A3
+            var ebml = header[0] == 0x1A && header[1] == 0x45 && header[2] == 0xDF && header[3] == 0xA3;
+
+            return isoBaseMedia || ebml;
         }
     }
 }
