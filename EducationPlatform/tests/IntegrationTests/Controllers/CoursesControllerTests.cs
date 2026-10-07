@@ -280,7 +280,7 @@ namespace IntegrationTests.Controllers
                 { "Reason", "The course contains incorrect explanations at chapter 1." }
             };
 
-            var fileBytes = new byte[] { 4, 5, 6 };
+            var fileBytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }; // the start of a real PNG
             var content = CreateMultipartFormContent(fields, fileBytes, "EvidenceImage", "evidence.png", "image/png");
 
             // Act

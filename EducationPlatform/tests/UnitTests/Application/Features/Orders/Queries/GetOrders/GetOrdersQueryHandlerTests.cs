@@ -77,7 +77,7 @@ namespace UnitTests.Application.Features.Orders.Queries.GetOrders
         }
 
         [Fact]
-        public async Task Handle_OrderListEmpty_ShouldThrowNotFoundException()
+        public async Task Handle_NoOrders_IsAnEmptyPage_NotAnError()
         {
             // Arrange
             var adminId = Guid.NewGuid();
@@ -87,15 +87,42 @@ namespace UnitTests.Application.Features.Orders.Queries.GetOrders
             _mockOrderRepository
                 .Setup(r => r.GetOrders(null, 1, 10, null, null))
                 .ReturnsAsync((IEnumerable<Order>)null!);
+            _mockMapper
+                .Setup(m => m.Map<IEnumerable<OrderDTO>>(It.IsAny<IEnumerable<Order>>()))
+                .Returns(new List<OrderDTO>());
 
             var query = new GetOrdersQuery { PageIndex = 1, PageSize = 10 };
 
             // Act
-            Func<Task> act = async () => await _handler.Handle(query, CancellationToken.None);
+            var result = await _handler.Handle(query, CancellationToken.None);
 
             // Assert
-            await act.Should().ThrowAsync<NotFoundException>()
-                .WithMessage("Order list is not found or empty");
+            result.Items.Should().BeEmpty();
+            result.TotalItems.Should().Be(0);
+            result.PageIndex.Should().Be(1);
+        }
+
+        [Fact]
+        public async Task Handle_ReportsTheTotalBehindThePages_AndTheStatusFilterReachesBothQueries()
+        {
+            // Arrange
+            _mockCurrentUser.Setup(u => u.Id).Returns(Guid.NewGuid());
+            _mockCurrentUser.Setup(u => u.Role).Returns("Admin");
+            var orders = new List<Order> { new(Guid.NewGuid(), Commission.Create(0.15m, 100m), Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow) };
+
+            _mockOrderRepository.Setup(r => r.GetOrders("Cancelled", 2, 5, null, null)).ReturnsAsync(orders);
+            _mockOrderRepository.Setup(r => r.CountOrders("Cancelled", null, null, It.IsAny<CancellationToken>())).ReturnsAsync(11);
+            _mockMapper.Setup(m => m.Map<IEnumerable<OrderDTO>>(orders)).Returns(new List<OrderDTO> { new() { OrderID = orders[0].OrderID } });
+
+            // Act
+            var result = await _handler.Handle(
+                new GetOrdersQuery { OrderStatus = OrderStatus.Cancelled, PageIndex = 2, PageSize = 5 }, CancellationToken.None);
+
+            // Assert
+            result.TotalItems.Should().Be(11);
+            result.TotalPages.Should().Be(3);
+            result.HasPreviousPage.Should().BeTrue();
+            result.HasNextPage.Should().BeTrue();
         }
 
         [Fact]
@@ -136,7 +163,7 @@ namespace UnitTests.Application.Features.Orders.Queries.GetOrders
             var result = await _handler.Handle(query, CancellationToken.None);
 
             // Assert
-            result.Should().BeEquivalentTo(expectedDtos);
+            result.Items.Should().BeEquivalentTo(expectedDtos);
             _mockOrderRepository.Verify(r => r.GetOrders("Created", 1, 10, null, studentId), Times.Once);
         }
 
@@ -177,7 +204,7 @@ namespace UnitTests.Application.Features.Orders.Queries.GetOrders
             var result = await _handler.Handle(query, CancellationToken.None);
 
             // Assert
-            result.Should().BeEquivalentTo(expectedDtos);
+            result.Items.Should().BeEquivalentTo(expectedDtos);
             _mockOrderRepository.Verify(r => r.GetOrders(null, 1, 10, teacherId, null), Times.Once);
         }
 
@@ -220,7 +247,7 @@ namespace UnitTests.Application.Features.Orders.Queries.GetOrders
             var result = await _handler.Handle(query, CancellationToken.None);
 
             // Assert
-            result.Should().BeEquivalentTo(expectedDtos);
+            result.Items.Should().BeEquivalentTo(expectedDtos);
             _mockOrderRepository.Verify(r => r.GetOrders(null, 1, 10, null, null), Times.Once);
         }
     }

@@ -62,9 +62,9 @@ namespace FunctionalTests
             var getReviewsResponse = await studentClient.GetAsync($"/api/courses/{courseId}/reviews");
             getReviewsResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
-            var getReviewsResult = await getReviewsResponse.Content.ReadFromJsonAsync<ApiResponse<IEnumerable<CourseReviewDTO>>>();
+            var getReviewsResult = await getReviewsResponse.Content.ReadFromJsonAsync<ApiResponse<PagedResult<CourseReviewDTO>>>();
             getReviewsResult.Should().NotBeNull();
-            getReviewsResult!.Data.Should().Contain(r => r.Comment == "Really great explanations!" && r.Rating == 4.5f);
+            getReviewsResult!.Data!.Items.Should().Contain(r => r.Comment == "Really great explanations!" && r.Rating == 4.5f);
 
             // 3. Attempt to submit review again (Duplicate check - Idempotency)
             var duplicateResponse = await studentClient.PostAsJsonAsync($"/api/courses/{courseId}/reviews", reviewCommand);

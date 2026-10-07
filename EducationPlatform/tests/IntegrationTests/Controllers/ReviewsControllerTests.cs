@@ -70,10 +70,11 @@ namespace IntegrationTests.Controllers
 
             // Assert 3: Return list containing the review
             getResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-            var getResult = await getResponse.Content.ReadFromJsonAsync<ApiResponse<IEnumerable<CourseReviewDTO>>>();
+            var getResult = await getResponse.Content.ReadFromJsonAsync<ApiResponse<PagedResult<CourseReviewDTO>>>();
             getResult.Should().NotBeNull();
             getResult!.IsSuccess.Should().BeTrue();
-            getResult.Data.Should().ContainSingle(r => r.Comment == "Excellent course!");
+            getResult.Data!.Items.Should().ContainSingle(r => r.Comment == "Excellent course!");
+            getResult.Data.TotalItems.Should().Be(1);
         }
     }
 }

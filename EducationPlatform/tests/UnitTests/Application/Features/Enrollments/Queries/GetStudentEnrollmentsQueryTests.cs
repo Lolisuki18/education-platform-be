@@ -87,7 +87,7 @@ namespace UnitTests.Application.Features.Enrollments.Queries
 
             // Assert
             result.Should().NotBeNull();
-            result.Should().BeEquivalentTo(expectedDtos);
+            result.Items.Should().BeEquivalentTo(expectedDtos);
             _mockEnrollmentRepository.Verify(r => r.GetStudentEnrollments(studentId, It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Once);
         }
     }

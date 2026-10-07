@@ -46,10 +46,11 @@ namespace IntegrationTests.Controllers
 
             // Assert
             response.StatusCode.Should().Be(HttpStatusCode.OK);
-            var result = await response.Content.ReadFromJsonAsync<ApiResponse<IEnumerable<EnrollmentDTO>>>();
+            var result = await response.Content.ReadFromJsonAsync<ApiResponse<PagedResult<EnrollmentDTO>>>();
             result.Should().NotBeNull();
             result!.IsSuccess.Should().BeTrue();
-            result.Data.Should().ContainSingle(e => e.EnrollmentID == enrollmentId);
+            result.Data!.Items.Should().ContainSingle(e => e.EnrollmentID == enrollmentId);
+            result.Data.TotalItems.Should().Be(1);
         }
 
         [Fact]

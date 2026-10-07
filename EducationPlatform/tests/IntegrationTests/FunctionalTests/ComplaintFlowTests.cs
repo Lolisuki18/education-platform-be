@@ -50,7 +50,7 @@ namespace FunctionalTests
                 { "CourseId", courseId.ToString() },
                 { "Reason", "The course content is not updated." }
             };
-            var content = CreateMultipartFormContent(fields, new byte[] { 1, 2, 3 }, "EvidenceImage", "evidence.jpg", "image/jpeg");
+            var content = CreateMultipartFormContent(fields, new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x00 }, "EvidenceImage", "evidence.jpg", "image/jpeg");
             var complaintResponse = await studentClient.PostAsync("/api/courses/complaints", content);
             complaintResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 

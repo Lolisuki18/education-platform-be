@@ -74,7 +74,7 @@ namespace UnitTests.Application.Features.Complaints.Queries.GetComplaints
 
             // Assert
             result.Should().NotBeNull();
-            result.Should().BeEquivalentTo(expectedDtos);
+            result.Items.Should().BeEquivalentTo(expectedDtos);
 
             _mockComplaintRepository.Verify(r => r.GetComplaintsAsync(query.Status, teacherId, It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Once);
         }
@@ -111,7 +111,7 @@ namespace UnitTests.Application.Features.Complaints.Queries.GetComplaints
 
             // Assert
             result.Should().NotBeNull();
-            result.Should().BeEquivalentTo(expectedDtos);
+            result.Items.Should().BeEquivalentTo(expectedDtos);
 
             _mockComplaintRepository.Verify(r => r.GetComplaintsAsync(query.Status, null, It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Once);
         }

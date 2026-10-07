@@ -5,6 +5,7 @@ using Application.Results;
 using AutoMapper;
 using Domain.Common.Interfaces;
 using Domain.CourseManagement.Aggregate;
+using Domain.CourseManagement.Enum;
 using Domain.OrderManagement.Aggregate;
 using Domain.EnrollmentManagement.Aggregate;
 using FluentAssertions;
@@ -338,9 +339,9 @@ namespace UnitTests.Application.Features.Orders.Commands.CreateOrder
             _mockOrderRepository.Verify(r => r.Add(It.IsAny<Order>()), Times.Once);
         }
 
-        private Course CreateCourseInstance(Guid courseId, decimal priceAmount)
+        private Course CreateCourseInstance(Guid courseId, decimal priceAmount, CourseStatus status = CourseStatus.Published)
         {
-            return new Course(
+            var course = new Course(
                 courseId,
                 "Purchase Course",
                 "Description",
@@ -354,6 +355,27 @@ namespace UnitTests.Application.Features.Orders.Commands.CreateOrder
                 Guid.NewGuid(),
                 DateTime.UtcNow
             );
+
+            // New courses wait for review; buyers only see published ones
+            typeof(Course).GetProperty(nameof(Course.Status))!.SetValue(course, status);
+            return course;
+        }
+
+        [Theory]
+        [InlineData(CourseStatus.InReview)]
+        [InlineData(CourseStatus.Rejected)]
+        public async Task Handle_CourseNotPublished_IsNotFound_AndNothingIsCreated(CourseStatus status)
+        {
+            var studentId = Guid.NewGuid();
+            var courseId = Guid.NewGuid();
+            _mockCurrentUser.Setup(u => u.Id).Returns(studentId);
+            _mockCourseRepository.Setup(r => r.GetByIdAsync(courseId)).ReturnsAsync(CreateCourseInstance(courseId, 100m, status));
+
+            Func<Task> act = async () => await _handler.Handle(new CreateOrderCommand { CourseID = courseId }, CancellationToken.None);
+
+            await act.Should().ThrowAsync<NotFoundException>();
+            _mockOrderRepository.Verify(r => r.Add(It.IsAny<Order>()), Times.Never);
+            _mockPaymentService.Verify(p => p.CreatePaymentLinkAsync(It.IsAny<long>(), It.IsAny<decimal>(), It.IsAny<string>()), Times.Never);
         }
     }
 }
