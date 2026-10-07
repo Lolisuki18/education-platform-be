@@ -13,6 +13,13 @@ namespace Domain.OrderManagement.Aggregate
             Guid? studentId,
             CancellationToken cancellationToken = default);
 
+        /// <summary>How many orders match the same filters as <see cref="GetOrders"/>.</summary>
+        Task<int> CountOrders(
+            string? status,
+            Guid? teacherId,
+            Guid? studentId,
+            CancellationToken cancellationToken = default);
+
         Task<Order?> GetOrderByOrderCode(
             long orderCode,
             CancellationToken cancellationToken = default);

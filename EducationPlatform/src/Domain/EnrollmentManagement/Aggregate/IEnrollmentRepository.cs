@@ -8,6 +8,9 @@ namespace Domain.EnrollmentManagement.Aggregate
         // Get all enrollments for a student
         Task<IEnumerable<Enrollment>> GetStudentEnrollments(Guid studentId, int pageIndex = 1, int pageSize = 10, CancellationToken cancellationToken = default);
 
+        /// <summary>How many enrollments the student has (the total behind the pages of <see cref="GetStudentEnrollments"/>).</summary>
+        Task<int> CountStudentEnrollments(Guid studentId, CancellationToken cancellationToken = default);
+
         // Cheap existence check, not limited by paging
         Task<bool> IsStudentEnrolled(Guid studentId, Guid courseId, CancellationToken cancellationToken = default);
 
