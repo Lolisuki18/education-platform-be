@@ -158,7 +158,7 @@ namespace API.Controllers
                 return BadRequest(ApiResponse.Error("Empty chunk"));
 
             await using var stream = request.Chunk.OpenReadStream();
-            Application.Helpers.FileValidator.Validate(stream, request.Chunk.Length, request.Chunk.FileName);
+            Application.Helpers.FileValidator.ValidateVideoChunk(stream, request.Chunk.Length, request.Index);
             await storageService.SaveChunkAsync(stream, request.UploadId, request.Index, currentUser.Id!.Value, ct);
 
             return Ok(ApiResponse.Success("Chunk uploaded successfully."));
@@ -171,7 +171,6 @@ namespace API.Controllers
             CancellationToken ct)
         {
             var path = await storageService.CompleteUploadAsync(request.UploadId, request.Extension, currentUser.Id!.Value, ct);
-            var fullPath = storageService.GetFullPath(path);
 
             return Ok(ApiResponse<object>.Success(new
             {
@@ -211,7 +210,7 @@ namespace API.Controllers
 
         [Authorize(Roles = "Admin,Teacher")]
         [HttpGet("complaints")]
-        public async Task<ActionResult<ApiResponse<IEnumerable<ComplaintDTO>>>> ListComplaints(
+        public async Task<ActionResult<ApiResponse<PagedResult<ComplaintDTO>>>> ListComplaints(
             [FromQuery] Domain.CourseManagement.Enum.ComplaintStatus? status,
             [FromQuery] int pageIndex = 1,
             [FromQuery] int pageSize = 10)
@@ -226,7 +225,7 @@ namespace API.Controllers
                 PageIndex = pageIndex,
                 PageSize = pageSize
             }, HttpContext.RequestAborted);
-            return Ok(ApiResponse<IEnumerable<ComplaintDTO>>.Success(complaints));
+            return Ok(ApiResponse<PagedResult<ComplaintDTO>>.Success(complaints));
         }
 
         [Authorize(Roles = "Admin")]

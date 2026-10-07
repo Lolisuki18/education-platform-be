@@ -33,7 +33,7 @@ namespace API.Controllers
 
         [AllowAnonymous]
         [HttpGet]
-        public async Task<ActionResult<ApiResponse<IEnumerable<CourseReviewDTO>>>> GetCourseReviews(Guid courseId, [FromQuery] int pageIndex = 1, [FromQuery] int pageSize = 10)
+        public async Task<ActionResult<ApiResponse<PagedResult<CourseReviewDTO>>>> GetCourseReviews(Guid courseId, [FromQuery] int pageIndex = 1, [FromQuery] int pageSize = 10)
         {
             var result = await mediator.Send(new GetCourseReviewsQuery
             {
@@ -41,7 +41,7 @@ namespace API.Controllers
                 PageIndex = pageIndex,
                 PageSize = pageSize
             }, HttpContext.RequestAborted);
-            return Ok(ApiResponse<IEnumerable<CourseReviewDTO>>.Success(result));
+            return Ok(ApiResponse<PagedResult<CourseReviewDTO>>.Success(result));
         }
     }
 }

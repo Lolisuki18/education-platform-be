@@ -34,6 +34,9 @@ namespace API.Controllers
             this.payOSOptions = payOSOptions.Value;
         }
 
+        /// <summary>A PayOS notification is a small JSON document; anything bigger is not from PayOS.</summary>
+        private const long WebhookMaxBodyBytes = 64 * 1024;
+
         private string FrontendUrl => payOSOptions.FrontendUrl.TrimEnd('/');
 
         [Authorize]
@@ -46,19 +49,16 @@ namespace API.Controllers
 
         [Authorize]
         [HttpGet]
-        public async Task<ActionResult<ApiResponse<ListOrdersResponseDto>>> ListOrders([FromQuery] ListOrdersRequestDto request)
+        public async Task<ActionResult<ApiResponse<PagedResult<OrderDTO>>>> ListOrders([FromQuery] ListOrdersRequestDto request)
         {
             var orders = await mediator.Send(new GetOrdersQuery
             {
                 OrderStatus = Enum.TryParse<OrderStatus>(request.Status, true, out var s) ? s : null,
-                PageIndex = request.Page,
+                PageIndex = request.PageIndex,
                 PageSize = request.PageSize
             }, HttpContext.RequestAborted);
 
-            return Ok(ApiResponse<ListOrdersResponseDto>.Success(new ListOrdersResponseDto
-            {
-                Orders = orders
-            }));
+            return Ok(ApiResponse<PagedResult<OrderDTO>>.Success(orders));
         }
 
         [Authorize]
@@ -69,7 +69,7 @@ namespace API.Controllers
             return Ok(ApiResponse<CourseDetailDTO>.Success(course));
         }
 
-        [Authorize]
+        [Authorize(Roles = "Student")]
         [HttpPost]
         public async Task<ActionResult<ApiResponse<CreateOrderResponseDto>>> CreateOrder([FromBody] CreateOrderRequestDto request)
         {
@@ -112,9 +112,14 @@ namespace API.Controllers
         /// PayOS server-to-server notification. Failures surface as 5xx on purpose so PayOS retries delivery.
         /// </summary>
         [AllowAnonymous]
+        [RequestSizeLimit(WebhookMaxBodyBytes)]
         [HttpPost("webhook")]
         public async Task<IActionResult> HandleWebhook()
         {
+            // The attribute above makes Kestrel stop a body that streams past the limit; a declared length can be refused up front
+            if (Request.ContentLength > WebhookMaxBodyBytes)
+                return StatusCode(StatusCodes.Status413PayloadTooLarge, new { code = "99", desc = "Payload too large" });
+
             using var reader = new StreamReader(Request.Body);
             var body = await reader.ReadToEndAsync();
 

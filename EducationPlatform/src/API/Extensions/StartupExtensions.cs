@@ -78,24 +78,19 @@ namespace API.Extensions
                 {
                     OnMessageReceived = context =>
                     {
-                        // Read JWT from cookie (For Web browsers)
-                        var token = context.Request.Cookies["access_token"];
-
-                        // Read JWT from query string (For Flutter SignalR Websockets).
-                        // Request logging records the path only, never the query string, so the token stays out of the logs.
+                        // The token comes from the Authorization header. Only the SignalR hubs may carry it in the query
+                        // string, because browsers cannot set headers on a WebSocket. Request logging records the path
+                        // only, never the query string, so the token stays out of the logs. A cookie is deliberately not
+                        // accepted: browsers send cookies on their own, which would open the API to cross-site requests.
                         var accessToken = context.Request.Query["access_token"];
                         var path = context.HttpContext.Request.Path;
 
                         if (!string.IsNullOrEmpty(accessToken) &&
                             (path.StartsWithSegments("/authHub") || path.StartsWithSegments("/courseHub")))
                         {
-                            token = accessToken;
+                            context.Token = accessToken;
                         }
 
-                        if (!string.IsNullOrEmpty(token))
-                        {
-                            context.Token = token;
-                        }
                         return Task.CompletedTask;
                     }
                 };

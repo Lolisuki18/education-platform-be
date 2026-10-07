@@ -25,14 +25,14 @@ namespace API.Controllers
         }
 
         [HttpGet]
-        public async Task<ActionResult<ApiResponse<IEnumerable<EnrollmentDTO>>>> ListEnrollments([FromQuery] int pageIndex = 1, [FromQuery] int pageSize = 10)
+        public async Task<ActionResult<ApiResponse<PagedResult<EnrollmentDTO>>>> ListEnrollments([FromQuery] int pageIndex = 1, [FromQuery] int pageSize = 10)
         {
             if (pageSize > 100) pageSize = 100;
             if (pageSize <= 0) pageSize = 10;
             if (pageIndex <= 0) pageIndex = 1;
 
             var result = await mediator.Send(new GetStudentEnrollmentsQuery { PageIndex = pageIndex, PageSize = pageSize }, HttpContext.RequestAborted);
-            return Ok(ApiResponse<IEnumerable<EnrollmentDTO>>.Success(result));
+            return Ok(ApiResponse<PagedResult<EnrollmentDTO>>.Success(result));
         }
 
         [HttpGet("{EnrollmentID:guid}")]
