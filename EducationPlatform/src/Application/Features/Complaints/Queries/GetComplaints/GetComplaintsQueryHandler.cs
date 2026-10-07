@@ -8,7 +8,7 @@ using Application.Interface;
 
 namespace Application.Features.Complaints.Queries.GetComplaints
 {
-    public class GetComplaintsQueryHandler : IRequestHandler<GetComplaintsQuery, IEnumerable<ComplaintDTO>>
+    public class GetComplaintsQueryHandler : IRequestHandler<GetComplaintsQuery, PagedResult<ComplaintDTO>>
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly IMapper _mapper;
@@ -21,7 +21,7 @@ namespace Application.Features.Complaints.Queries.GetComplaints
             _currentUser = currentUser;
         }
 
-        public async Task<IEnumerable<ComplaintDTO>> Handle(GetComplaintsQuery request, CancellationToken cancellationToken)
+        public async Task<PagedResult<ComplaintDTO>> Handle(GetComplaintsQuery request, CancellationToken cancellationToken)
         {
             Guid? teacherId = null;
             if (string.Equals(_currentUser.Role, Role.Teacher.ToString(), StringComparison.OrdinalIgnoreCase))
@@ -29,11 +29,17 @@ namespace Application.Features.Complaints.Queries.GetComplaints
                 teacherId = _currentUser.Id;
             }
 
-            var complaints = await _unitOfWork
-                .GetRepository<IComplaintRepository>()
-                .GetComplaintsAsync(request.Status, teacherId, request.PageIndex, request.PageSize, cancellationToken);
+            var repository = _unitOfWork.GetRepository<IComplaintRepository>();
+            var complaints = await repository.GetComplaintsAsync(request.Status, teacherId, request.PageIndex, request.PageSize, cancellationToken);
+            var total = await repository.CountComplaintsAsync(request.Status, teacherId, cancellationToken);
 
-            return _mapper.Map<IEnumerable<ComplaintDTO>>(complaints);
+            return new PagedResult<ComplaintDTO>
+            {
+                Items = _mapper.Map<IEnumerable<ComplaintDTO>>(complaints).ToList().AsReadOnly(),
+                PageIndex = request.PageIndex,
+                PageSize = request.PageSize,
+                TotalItems = total
+            };
         }
     }
 }

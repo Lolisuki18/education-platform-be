@@ -1,3 +1,4 @@
+using Domain.CourseManagement.Enum;
 using MediatR;
 using Application.Results;
 using Domain.Common.Interfaces;
@@ -56,7 +57,8 @@ namespace Application.Features.Orders.Commands.CreateOrder
                 .GetRepository<ICourseRepository>()
                 .GetByIdAsync(request.CourseID, cancellationToken);
 
-            if (course == null)
+            // A course that is not published (waiting for review, rejected) does not exist for buyers
+            if (course == null || course.Status != CourseStatus.Published)
                 throw new NotFoundException($"Course with ID: {request.CourseID} not found.");
 
             // Check if student is already enrolled in this course

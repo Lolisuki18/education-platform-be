@@ -55,15 +55,15 @@ namespace Application.Features.Courses.Queries.GetCourseDetail
             bool isAdmin = role == Role.Admin;
             bool isTeacher = role == Role.Teacher;
 
-            if (!isAdmin && !isTeacher)
-            {
-                if (courseMetadata.Status != CourseStatus.Published)
-                    throw new NotFoundException($"Course with ID: {request.CourseID} is not found");
-            }
+            bool isOwner = isTeacher && _currentUser.Id.HasValue && courseMetadata.TeacherID == _currentUser.Id.Value;
+
+            // Everybody else (students, visitors, other teachers) only knows published courses
+            if (!isAdmin && !isOwner && courseMetadata.Status != CourseStatus.Published)
+                throw new NotFoundException($"Course with ID: {request.CourseID} is not found");
 
             //4. Determine if detailed chapters are needed
             // Only Admin or the Teacher who owns the course is allowed to see the chapters/lessons content
-            bool canViewChapters = isAdmin || (isTeacher && _currentUser.Id.HasValue && courseMetadata.TeacherID == _currentUser.Id.Value);
+            bool canViewChapters = isAdmin || isOwner;
 
             Course? course = null;
             if (canViewChapters)

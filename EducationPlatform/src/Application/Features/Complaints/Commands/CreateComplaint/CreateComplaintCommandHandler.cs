@@ -51,7 +51,7 @@ namespace Application.Features.Complaints.Commands.CreateComplaint
                     throw new BadRequestException("Evidence file must be an image (.jpg, .jpeg, .png).");
 
                 var length = request.EvidenceFileStream.CanSeek ? request.EvidenceFileStream.Length : 0;
-                Application.Helpers.FileValidator.Validate(request.EvidenceFileStream, length, "evidence" + ext);
+                Application.Helpers.FileValidator.ValidateImage(request.EvidenceFileStream, length, ext);
 
                 imagePath = await _storageService.SaveAsync(
                     request.EvidenceFileStream,

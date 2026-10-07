@@ -40,8 +40,7 @@ namespace Application.Features.Courses.CreateCourse
             if (request.ThumbnailFileStream != null && !string.IsNullOrEmpty(request.ThumbnailFileExtension))
             {
                 var length = request.ThumbnailFileStream.CanSeek ? request.ThumbnailFileStream.Length : 0;
-                var ext = "." + request.ThumbnailFileExtension.TrimStart('.').ToLowerInvariant();
-                Application.Helpers.FileValidator.Validate(request.ThumbnailFileStream, length, "thumbnail" + ext);
+                Application.Helpers.FileValidator.ValidateImage(request.ThumbnailFileStream, length, request.ThumbnailFileExtension);
 
                 thumbnailName = await _storageService.SaveAsync(
                     request.ThumbnailFileStream,

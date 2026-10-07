@@ -4,7 +4,7 @@ using MediatR;
 
 namespace Application.Features.Complaints.Queries.GetComplaints
 {
-    public class GetComplaintsQuery : IRequest<IEnumerable<ComplaintDTO>>
+    public class GetComplaintsQuery : IRequest<PagedResult<ComplaintDTO>>
     {
         public ComplaintStatus? Status { get; set; }
         private int _pageIndex = 1;

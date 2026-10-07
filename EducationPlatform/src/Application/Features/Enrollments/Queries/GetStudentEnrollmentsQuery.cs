@@ -8,7 +8,7 @@ using Domain.EnrollmentManagement.Aggregate;
 
 namespace Application.Features.Enrollments.Queries
 {
-    public class GetStudentEnrollmentsQuery : IRequest<IEnumerable<EnrollmentDTO>>
+    public class GetStudentEnrollmentsQuery : IRequest<PagedResult<EnrollmentDTO>>
     {
         private int _pageIndex = 1;
         public int PageIndex
@@ -24,7 +24,7 @@ namespace Application.Features.Enrollments.Queries
         }
     }
 
-    public class GetStudentEnrollmentsQueryHandler : IRequestHandler<GetStudentEnrollmentsQuery, IEnumerable<EnrollmentDTO>>
+    public class GetStudentEnrollmentsQueryHandler : IRequestHandler<GetStudentEnrollmentsQuery, PagedResult<EnrollmentDTO>>
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly IMapper _mapper;
@@ -37,16 +37,23 @@ namespace Application.Features.Enrollments.Queries
             _currentUser = currentUser;
         }
 
-        public async Task<IEnumerable<EnrollmentDTO>> Handle(GetStudentEnrollmentsQuery request, CancellationToken cancellationToken)
+        public async Task<PagedResult<EnrollmentDTO>> Handle(GetStudentEnrollmentsQuery request, CancellationToken cancellationToken)
         {
             if (!_currentUser.Id.HasValue)
                 throw new AuthenticateException("User must be authenticated.");
 
-            var list = await _unitOfWork
-                .GetRepository<IEnrollmentRepository>()
-                .GetStudentEnrollments(_currentUser.Id.Value, request.PageIndex, request.PageSize, cancellationToken);
+            var repository = _unitOfWork.GetRepository<IEnrollmentRepository>();
 
-            return _mapper.Map<IEnumerable<EnrollmentDTO>>(list);
+            var list = await repository.GetStudentEnrollments(_currentUser.Id.Value, request.PageIndex, request.PageSize, cancellationToken);
+            var total = await repository.CountStudentEnrollments(_currentUser.Id.Value, cancellationToken);
+
+            return new PagedResult<EnrollmentDTO>
+            {
+                Items = _mapper.Map<IEnumerable<EnrollmentDTO>>(list).ToList().AsReadOnly(),
+                PageIndex = request.PageIndex,
+                PageSize = request.PageSize,
+                TotalItems = total
+            };
         }
     }
 }
