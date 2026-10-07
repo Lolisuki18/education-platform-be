@@ -30,17 +30,37 @@ namespace Infrastructure.Implementation
             pageIndex = pageIndex < 1 ? 1 : pageIndex;
             pageSize = pageSize <= 0 ? 10 : pageSize;
 
-            IQueryable<Order> query = context.Orders
-                .AsNoTracking();
+            // Orders that were never paid all share the same PaidAt, so the creation time and the id break the tie:
+            // without them rows could appear on two pages, or on none, while the client pages through the list
+            return await FilterOrders(status, teacherId, studentId)
+                .OrderByDescending(o => o.PaidAt ?? DateTime.MinValue)
+                .ThenByDescending(o => o.CreatedAt)
+                .ThenBy(o => o.OrderID)
+                .Skip((pageIndex - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+        }
 
-            // ---- Status filter ----
+        public async Task<int> CountOrders(
+            string? status,
+            Guid? teacherId,
+            Guid? studentId,
+            CancellationToken cancellationToken = default)
+        {
+            return await FilterOrders(status, teacherId, studentId).CountAsync(cancellationToken);
+        }
+
+        private IQueryable<Order> FilterOrders(string? status, Guid? teacherId, Guid? studentId)
+        {
+            IQueryable<Order> query = context.Orders.AsNoTracking();
+
             if (!string.IsNullOrWhiteSpace(status)
                 && Enum.TryParse<OrderStatus>(status, true, out var parsedStatus))
             {
                 query = query.Where(o => o.Status == parsedStatus);
             }
 
-            // ---- Teacher filter (via Courses table) ----
+            // Teacher filter (via the courses table)
             if (teacherId.HasValue)
             {
                 query = query.Where(o =>
@@ -49,18 +69,10 @@ namespace Infrastructure.Implementation
                         c.TeacherID == teacherId.Value));
             }
 
-            // ---- Student filter ----
             if (studentId.HasValue)
-            {
                 query = query.Where(o => o.StudentID == studentId.Value);
-            }
 
-            // ---- Sorting + paging ----
-            return await query
-                .OrderByDescending(o => o.PaidAt ?? DateTime.MinValue)
-                .Skip((pageIndex - 1) * pageSize)
-                .Take(pageSize)
-                .ToListAsync(cancellationToken);
+            return query;
         }
 
         public async Task<Order?> GetOrderByOrderCode(

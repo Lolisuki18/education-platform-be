@@ -207,6 +207,24 @@ namespace Infrastructure.Services
 
             await AssertOwnerAsync(tempDir, ownerId, ct);
 
+            // Chunks are joined in index order, so a gap would silently produce a corrupt video: refuse it instead
+            var chunkIndexes = Directory
+                .EnumerateFiles(tempDir)
+                .Select(f => Path.GetFileName(f))
+                .Where(name => int.TryParse(name, out _))
+                .Select(int.Parse)
+                .OrderBy(i => i)
+                .ToList();
+
+            if (chunkIndexes.Count == 0)
+                throw new BadRequestException("No chunks were uploaded.");
+
+            for (var expected = 0; expected < chunkIndexes.Count; expected++)
+            {
+                if (chunkIndexes[expected] != expected)
+                    throw new BadRequestException($"Chunk {expected} is missing, the upload cannot be completed.");
+            }
+
             var finalRelativePath = Path.Combine(
                 "videos",
                 $"{uploadId}.{normalizedExtension}"

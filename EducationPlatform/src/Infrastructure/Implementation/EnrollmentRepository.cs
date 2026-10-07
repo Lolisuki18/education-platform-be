@@ -34,6 +34,13 @@ namespace Infrastructure.Implementation
                 .ToListAsync(cancellationToken);
         }
 
+        public async Task<int> CountStudentEnrollments(Guid studentId, CancellationToken cancellationToken = default)
+        {
+            return await context.Enrollments
+                .AsNoTracking()
+                .CountAsync(e => e.StudentID == studentId, cancellationToken);
+        }
+
         public async Task<bool> IsStudentEnrolled(Guid studentId, Guid courseId, CancellationToken cancellationToken = default)
         {
             return await context.Enrollments

@@ -53,6 +53,22 @@ namespace Infrastructure.Implementation
                 .ToListAsync(cancellationToken);
         }
 
+        public async Task<int> CountComplaintsAsync(
+            ComplaintStatus? complaintStatus,
+            Guid? teacherId,
+            CancellationToken cancellationToken = default)
+        {
+            var query = context.Complaints.AsNoTracking().AsQueryable();
+
+            if (complaintStatus.HasValue)
+                query = query.Where(c => c.Status == complaintStatus.Value);
+
+            if (teacherId.HasValue)
+                query = query.Where(c => c.Course.TeacherID == teacherId.Value);
+
+            return await query.CountAsync(cancellationToken);
+        }
+
         public async Task<IEnumerable<Complaint>> GetApprovedByCoursesAsync(Guid courseId, CancellationToken cancellationToken = default)
         {
             // RemoveComplaints() re-attaches results explicitly, so no-tracking is safe here too.

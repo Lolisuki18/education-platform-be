@@ -31,6 +31,13 @@ namespace Infrastructure.Implementation
                 .ToListAsync(cancellationToken);
         }
 
+        public async Task<int> CountReviewsByCourseId(Guid courseId, CancellationToken cancellationToken = default)
+        {
+            return await context.CourseReviews
+                .AsNoTracking()
+                .CountAsync(r => r.CourseID == courseId && r.DeleteAt == null, cancellationToken);
+        }
+
         public async Task<bool> HasStudentReviewedCourseAsync(Guid courseId, Guid studentId, CancellationToken cancellationToken = default)
         {
             return await context.CourseReviews
