@@ -9,25 +9,23 @@ using Application.Features.Statistics.Queries.GetAnalyticsDemandAndSupply;
 using Application.Features.Statistics.Queries.GetAnalyticsNormalizedGrowth;
 using Application.Features.Statistics.Queries.GetTopPerformance;
 using Application.Features.Statistics.Queries.GetTeacherSummary;
-using AutoMapper;
 using API.Models.Common;
 
 namespace API.Controllers
 {
     [ApiController]
     [ApiVersion("1.0")]
+    [ApiVersion("2.0")]
     [Route("api/statistics")]
     [Route("api/v{version:apiVersion}/statistics")]
     [Authorize]
     public class StatisticsController : ControllerBase
     {
         private readonly IMediator mediator;
-        private readonly IMapper mapper;
 
-        public StatisticsController(IMediator mediator, IMapper mapper)
+        public StatisticsController(IMediator mediator)
         {
             this.mediator = mediator;
-            this.mapper = mapper;
         }
 
         [Authorize(Roles = "Admin")]

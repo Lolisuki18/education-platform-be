@@ -12,6 +12,7 @@ namespace API.Controllers
     [ApiController]
     [Authorize]
     [ApiVersion("1.0")]
+    [ApiVersion("2.0")]
     [Route("api/notifications")]
     [Route("api/v{version:apiVersion}/notifications")]
     public class NotificationsController : ControllerBase

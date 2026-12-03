@@ -23,6 +23,7 @@ namespace API.Controllers
 {
     [ApiController]
     [ApiVersion("1.0")]
+    [ApiVersion("2.0")]
     [Route("api")]
     [Route("api/v{version:apiVersion}")]
     public class CouponController : ControllerBase

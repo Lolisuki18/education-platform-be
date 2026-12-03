@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using API.Helpers;
 using Application.Results;
 using Application.Features.Courses.Queries.GetCourseDetail;
 using Application.Features.Orders.Queries.GetMyCoupons;
@@ -19,6 +20,7 @@ namespace API.Controllers
 {
     [ApiController]
     [ApiVersion("1.0")]
+    [ApiVersion("2.0")]
     [Route("api/orders")]
     [Route("api/v{version:apiVersion}/orders")]
     public class OrdersController : ControllerBase
@@ -49,17 +51,39 @@ namespace API.Controllers
 
         [Authorize]
         [HttpGet]
+        [MapToApiVersion("1.0")]
         public async Task<ActionResult<ApiResponse<PagedResult<OrderDTO>>>> ListOrders([FromQuery] ListOrdersRequestDto request)
         {
-            var orders = await mediator.Send(new GetOrdersQuery
-            {
-                OrderStatus = Enum.TryParse<OrderStatus>(request.Status, true, out var s) ? s : null,
-                PageIndex = request.PageIndex,
-                PageSize = request.PageSize
-            }, HttpContext.RequestAborted);
+            var orders = await mediator.Send(ToQuery(request), HttpContext.RequestAborted);
 
             return Ok(ApiResponse<PagedResult<OrderDTO>>.Success(orders));
         }
+
+        /// <summary>v2: the paid state is called "Paid" (v1: "Pending").</summary>
+        [Authorize]
+        [HttpGet]
+        [MapToApiVersion("2.0")]
+        public async Task<ActionResult<ApiResponse<PagedResult<OrderV2Dto>>>> ListOrdersV2([FromQuery] ListOrdersRequestDto request)
+        {
+            var orders = await mediator.Send(ToQuery(request), HttpContext.RequestAborted);
+
+            var page = new PagedResult<OrderV2Dto>
+            {
+                Items = orders.Items.Select(OrderV2Dto.From).ToList().AsReadOnly(),
+                PageIndex = orders.PageIndex,
+                PageSize = orders.PageSize,
+                TotalItems = orders.TotalItems
+            };
+
+            return Ok(ApiResponse<PagedResult<OrderV2Dto>>.Success(page));
+        }
+
+        private static GetOrdersQuery ToQuery(ListOrdersRequestDto request) => new()
+        {
+            OrderStatus = API.Helpers.OrderStatusFilter.Parse(request.Status),
+            PageIndex = request.PageIndex,
+            PageSize = request.PageSize
+        };
 
         [Authorize]
         [HttpGet("course/{courseId:guid}")]
@@ -100,7 +124,7 @@ namespace API.Controllers
 
             if (!result.IsSignatureValid)
             {
-                return BadRequest(ApiResponse.Error("Security verification failed. Invalid signature."));
+                return this.ErrorResponse(StatusCodes.Status400BadRequest, "Security verification failed. Invalid signature.");
             }
 
             return Redirect(result.IsSuccess

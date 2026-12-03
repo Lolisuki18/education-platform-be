@@ -11,6 +11,7 @@ namespace API.Controllers
 {
     [ApiController]
     [ApiVersion("1.0")]
+    [ApiVersion("2.0")]
     [Route("api/courses/{courseId:guid}/reviews")]
     [Route("api/v{version:apiVersion}/courses/{courseId:guid}/reviews")]
     public class ReviewsController : ControllerBase
@@ -42,6 +43,24 @@ namespace API.Controllers
                 PageSize = pageSize
             }, HttpContext.RequestAborted);
             return Ok(ApiResponse<PagedResult<CourseReviewDTO>>.Success(result));
+        }
+
+        /// <summary>
+        /// The same reviews, newest first, read with a cursor instead of a page number: send the previous answer's
+        /// <c>nextCursor</c> to continue. Rows added or removed meanwhile can never make a page skip or repeat a review.
+        /// </summary>
+        [AllowAnonymous]
+        [HttpGet("feed")]
+        public async Task<ActionResult<ApiResponse<Application.Common.CursorPage<CourseReviewDTO>>>> GetCourseReviewsFeed(
+            Guid courseId, [FromQuery] string? cursor = null, [FromQuery] int limit = 10)
+        {
+            var result = await mediator.Send(new GetCourseReviewsFeedQuery
+            {
+                CourseId = courseId,
+                Cursor = cursor,
+                Limit = limit
+            }, HttpContext.RequestAborted);
+            return Ok(ApiResponse<Application.Common.CursorPage<CourseReviewDTO>>.Success(result));
         }
     }
 }
