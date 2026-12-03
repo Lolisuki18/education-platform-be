@@ -4,7 +4,7 @@ using Asp.Versioning;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
@@ -123,12 +123,22 @@ namespace API.Extensions
             services.AddSwaggerGen(c =>
             {
                 c.SwaggerDoc("v1", new OpenApiInfo { Title = "Education Platform API", Version = "v1" });
+                c.SwaggerDoc("v2", new OpenApiInfo
+                {
+                    Title = "Education Platform API",
+                    Version = "v2",
+                    Description = "Same endpoints as v1. Differences: an order that is paid is `Paid` (v1: `Pending`), and every error the controllers " +
+                                  "produce is RFC 9457 problem details (v1 returns the `ApiResponse` envelope for a few of them)."
+                });
                 c.EnableAnnotations();
+                c.OperationFilter<API.Swagger.ProblemResponsesOperationFilter>();
 
                 var xmlDocs = Path.Combine(AppContext.BaseDirectory, "API.xml");
                 if (File.Exists(xmlDocs))
                     c.IncludeXmlComments(xmlDocs);
-                c.DocInclusionPredicate((_, api) => api.RelativePath?.StartsWith("api/v1/", StringComparison.OrdinalIgnoreCase) == true);
+                // Each document lists the routes of its own version only
+                c.DocInclusionPredicate((document, api) =>
+                    api.RelativePath?.StartsWith($"api/{document}/", StringComparison.OrdinalIgnoreCase) == true);
 
                 // JWT Configuration for Swagger
                 c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
@@ -140,46 +150,14 @@ namespace API.Extensions
                     Scheme = "bearer"
                 });
 
-                c.AddSecurityRequirement(new OpenApiSecurityRequirement
+                // The requirement points at the scheme declared above, by name
+                c.AddSecurityRequirement(document => new OpenApiSecurityRequirement
                 {
-                    {
-                        new OpenApiSecurityScheme
-                        {
-                            Reference = new OpenApiReference
-                            {
-                                Type = ReferenceType.SecurityScheme,
-                                Id = "Bearer"
-                            }
-                        },
-                        Array.Empty<string>()
-                    }
+                    [new OpenApiSecuritySchemeReference("Bearer", document)] = new List<string>()
                 });
             });
 
             return services;
-        }
-
-        /// <summary>
-        /// Every endpoint can answer with a problem-details body for these statuses (see GlobalExceptionHandler),
-        /// so Swagger consumers, e.g. the Flutter client generator, know about them.
-        /// </summary>
-        public static MvcOptions AddCommonProblemResponses(this MvcOptions options)
-        {
-            foreach (var status in new[]
-            {
-                StatusCodes.Status400BadRequest,
-                StatusCodes.Status401Unauthorized,
-                StatusCodes.Status403Forbidden,
-                StatusCodes.Status404NotFound,
-                StatusCodes.Status409Conflict,
-                StatusCodes.Status429TooManyRequests,
-                StatusCodes.Status500InternalServerError
-            })
-            {
-                options.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), status));
-            }
-
-            return options;
         }
 
         /// <summary>

@@ -52,32 +52,32 @@ namespace API.Extensions
 
                 // A safety net for the whole API
                 options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-                    Partition(IsEnabled(context), ClientKey(context), 300, TimeSpan.FromMinutes(1)));
+                    Partition(context, "global", 300, TimeSpan.FromMinutes(1)));
 
                 // Credentials and one-time codes: brute-force targets
                 options.AddPolicy(RateLimitPolicies.Login, context =>
-                    Partition(IsEnabled(context), ClientKey(context), 10, TimeSpan.FromMinutes(1)));
+                    Partition(context, "login", 10, TimeSpan.FromMinutes(1)));
 
                 options.AddPolicy(RateLimitPolicies.Register, context =>
-                    Partition(IsEnabled(context), ClientKey(context), 5, TimeSpan.FromMinutes(10)));
+                    Partition(context, "register", 5, TimeSpan.FromMinutes(10)));
 
                 options.AddPolicy(RateLimitPolicies.VerifyEmail, context =>
-                    Partition(IsEnabled(context), ClientKey(context), 10, TimeSpan.FromMinutes(5)));
+                    Partition(context, "verify-email", 10, TimeSpan.FromMinutes(5)));
 
                 options.AddPolicy(RateLimitPolicies.RefreshToken, context =>
-                    Partition(IsEnabled(context), ClientKey(context), 30, TimeSpan.FromMinutes(1)));
+                    Partition(context, "refresh-token", 30, TimeSpan.FromMinutes(1)));
 
                 // "Forgot password" sends an e-mail, so it is limited like registration
                 options.AddPolicy(RateLimitPolicies.PasswordReset, context =>
-                    Partition(IsEnabled(context), ClientKey(context), 5, TimeSpan.FromMinutes(10)));
+                    Partition(context, "password-reset", 5, TimeSpan.FromMinutes(10)));
 
                 // Re-entering the password to delete an account, and the personal data download
                 options.AddPolicy(RateLimitPolicies.Account, context =>
-                    Partition(IsEnabled(context), ClientKey(context), 5, TimeSpan.FromMinutes(10)));
+                    Partition(context, "account", 5, TimeSpan.FromMinutes(10)));
 
                 // A video is uploaded as many chunks, so this is generous per user but still bounded
                 options.AddPolicy(RateLimitPolicies.Upload, context =>
-                    Partition(IsEnabled(context), ClientKey(context), 600, TimeSpan.FromMinutes(1)));
+                    Partition(context, "upload", 600, TimeSpan.FromMinutes(1)));
             });
 
             return services;
@@ -86,12 +86,26 @@ namespace API.Extensions
         private static bool IsEnabled(HttpContext context) =>
             context.RequestServices.GetRequiredService<Microsoft.Extensions.Options.IOptions<RateLimitingOptions>>().Value.Enabled;
 
-        private static RateLimitPartition<string> Partition(bool enabled, string key, int permitLimit, TimeSpan window)
+        private static RateLimitPartition<string> Partition(HttpContext context, string policy, int permitLimit, TimeSpan window)
         {
-            if (!enabled)
+            var key = ClientKey(context);
+
+            if (!IsEnabled(context))
                 return RateLimitPartition.GetNoLimiter(key);
 
-            return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+            // The policy is part of the partition: the same client has a separate budget for each policy
+            var partitionKey = $"{policy}:{key}";
+
+            // With Redis the budget is shared by every instance; without it each instance counts for itself
+            var redis = context.RequestServices.GetService<StackExchange.Redis.IConnectionMultiplexer>();
+            if (redis != null)
+            {
+                var logger = context.RequestServices.GetService<ILoggerFactory>()?.CreateLogger("RateLimiting");
+                return RateLimitPartition.Get(partitionKey, _ =>
+                    new Infrastructure.Services.RedisFixedWindowRateLimiter(redis, $"ep:rate:{partitionKey}", permitLimit, window, logger));
+            }
+
+            return RateLimitPartition.GetFixedWindowLimiter(partitionKey, _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = permitLimit,
                 Window = window,
@@ -129,14 +143,14 @@ namespace API.Extensions
                 foreach (var network in configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? Array.Empty<string>())
                 {
                     var parts = network.Split('/');
-                    options.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(
+                    options.KnownIPNetworks.Add(new System.Net.IPNetwork(
                         IPAddress.Parse(parts[0]),
                         int.Parse(parts[1], CultureInfo.InvariantCulture)));
                 }
 
                 if (configuration.GetValue("ForwardedHeaders:TrustAll", false))
                 {
-                    options.KnownNetworks.Clear();
+                    options.KnownIPNetworks.Clear();
                     options.KnownProxies.Clear();
                 }
             });

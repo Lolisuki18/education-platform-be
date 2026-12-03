@@ -14,6 +14,7 @@ namespace API.Controllers
 {
     [ApiController]
     [ApiVersion("1.0")]
+    [ApiVersion("2.0")]
     [Route("api/user")]
     [Route("api/v{version:apiVersion}/user")]
     public class UserController : ControllerBase
