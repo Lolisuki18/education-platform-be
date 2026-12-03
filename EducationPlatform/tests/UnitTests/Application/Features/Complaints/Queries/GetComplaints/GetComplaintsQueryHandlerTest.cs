@@ -1,7 +1,7 @@
 using Application.Features.Complaints.Queries.GetComplaints;
 using Application.Interface;
 using Application.Results;
-using AutoMapper;
+using Application.Mapping;
 using Domain.Common.Interfaces;
 using Domain.CourseManagement.Aggregate;
 using Domain.CourseManagement.Enum;

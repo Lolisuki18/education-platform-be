@@ -1,7 +1,7 @@
 ﻿using Application.Exceptions;
 using Application.Features.Academic.Queries.GetGrades;
 using Application.Results;
-using AutoMapper;
+using Application.Mapping;
 using Domain.AcademicManagement.Aggregate;
 using Domain.Common.Interfaces;
 using FluentAssertions;
