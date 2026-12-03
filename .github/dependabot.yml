@@ -12,7 +12,7 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
     ignore:
-      # The application targets .NET 9: the 10.x Microsoft packages need .NET 10
+      # Major versions of the Microsoft packages follow the .NET version the application targets (10)
       - dependency-name: Microsoft.EntityFrameworkCore*
         update-types: [version-update:semver-major]
       - dependency-name: Microsoft.AspNetCore.*
@@ -38,6 +38,6 @@ updates:
       interval: weekly
       day: monday
     ignore:
-      # Stay on the .NET 9 images until the application itself moves to .NET 10
+      # Stay on the .NET 10 (LTS) images until the application itself moves to the next LTS
       - dependency-name: mcr.microsoft.com/dotnet/*
         update-types: [version-update:semver-major]

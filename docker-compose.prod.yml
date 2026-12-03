@@ -1,0 +1,146 @@
+# Production stack: `docker compose -f docker-compose.prod.yml --env-file .env.prod up -d`
+#
+#   Internet --443--> Caddy (TLS, certificates from Let's Encrypt) --> api --> db, redis
+#
+# Differences from the development stack (docker-compose.yml):
+#   * the image is pulled from the registry (built and scanned by CI), never built on the server
+#   * no secret has a default: compose refuses to start while one is missing (see .env.prod.example)
+#   * only Caddy publishes ports; PostgreSQL, Redis and the API are reachable only inside the private network
+#   * no demo data, no Swagger, no mail catcher
+#   * the database schema is migrated by a one-off job BEFORE the API starts, not by the API itself,
+#     so several API instances never race to migrate and a failed migration stops the rollout
+#
+# Scale the API with `--scale api=3`: login lockouts, rate limits, account-status changes and SignalR
+# messages are shared through Redis, e-mails through the database outbox.
+
+name: education-platform-prod
+
+x-api-environment: &api-environment
+  ASPNETCORE_ENVIRONMENT: Production
+  Swagger__Enabled: "false"
+  Database__SeedDemoData: "false"
+  Database__AutoMigrate: "false"
+
+  ConnectionStrings__Default: "Host=db;Database=educationplatform;Username=educationplatform;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}"
+  Redis__ConnectionString: "redis:6379,password=${REDIS_PASSWORD:?set REDIS_PASSWORD}"
+
+  JwtSettings__SecretKey: ${JWT_SECRET:?set JWT_SECRET (at least 32 random characters)}
+  JwtSettings__Issuer: ${JWT_ISSUER:-EducationPlatform}
+  JwtSettings__Audience: ${JWT_AUDIENCE:-Educators}
+
+  Admin__Email: ${ADMIN_EMAIL:?set ADMIN_EMAIL}
+  Admin__Password: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD}
+
+  Storage__RootPath: /app/storage
+
+  EmailSettings__SmtpHost: ${SMTP_HOST:?set SMTP_HOST}
+  EmailSettings__SmtpPort: ${SMTP_PORT:-587}
+  EmailSettings__Username: ${SMTP_USER:-}
+  EmailSettings__Password: ${SMTP_PASSWORD:-}
+  EmailSettings__From: ${SMTP_FROM:?set SMTP_FROM}
+  EmailSettings__EnableSSL: ${SMTP_SSL:-true}
+
+  PayOS__ClientId: ${PAYOS_CLIENT_ID:?set PAYOS_CLIENT_ID}
+  PayOS__ApiKey: ${PAYOS_API_KEY:?set PAYOS_API_KEY}
+  PayOS__ChecksumKey: ${PAYOS_CHECKSUM_KEY:?set PAYOS_CHECKSUM_KEY}
+  PayOS__ReturnUrl: https://${API_DOMAIN:?set API_DOMAIN}/api/orders/return
+  PayOS__CancelUrl: ${FRONTEND_URL:?set FRONTEND_URL}/student?payment=cancelled
+  PayOS__FrontendUrl: ${FRONTEND_URL}
+
+  CorsSettings__AllowedOrigins__0: ${FRONTEND_URL}
+
+  # Caddy terminates TLS and talks to the API from inside this network: trust its X-Forwarded-* headers
+  # (client IP for rate limits and lockouts, https scheme), and nobody else's.
+  ForwardedHeaders__KnownNetworks__0: 172.29.0.0/24
+  Security__UseHttpsRedirection: "false"   # Caddy already redirects http to https
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: educationplatform
+      POSTGRES_USER: educationplatform
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U educationplatform -d educationplatform"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Only transient shared state lives here (counters, cache invalidation), so nothing is persisted
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD}"]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+
+  # One-off job: applies the pending migrations and exits. The API starts only when it succeeded.
+  migrate:
+    image: ${API_IMAGE:-lolisuki18/education-platform-be:latest}
+    command: ["--migrate"]
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *api-environment
+      Database__AutoMigrate: "true"
+    networks: [internal]
+
+  api:
+    image: ${API_IMAGE:-lolisuki18/education-platform-be:latest}
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    environment: *api-environment
+    volumes:
+      # Shared by every instance, so a chunked upload can continue on whichever one receives the next chunk
+      - storage:/app/storage
+    networks: [internal]
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      API_DOMAIN: ${API_DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [internal]
+
+networks:
+  internal:
+    ipam:
+      config:
+        - subnet: 172.29.0.0/24
+
+volumes:
+  pgdata:
+  storage:
+  caddy_data:
+  caddy_config:

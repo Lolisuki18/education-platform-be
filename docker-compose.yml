@@ -1,6 +1,6 @@
 # Local development stack: `docker compose up --build`
 #
-#   API + Swagger   http://localhost:8080
+#   API + Swagger   http://localhost:8080   (change the host port with API_PORT in .env if 8080 is taken)
 #   Mailpit (inbox) http://localhost:8025   <- verification codes and notification e-mails land here
 #   PostgreSQL      localhost:5432
 #
@@ -26,6 +26,16 @@ services:
       timeout: 3s
       retries: 10
 
+  # Shared state for several API instances: login lockouts, account-status invalidation, SignalR backplane
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   mailpit:
     image: axllent/mailpit:latest
     ports:
@@ -37,8 +47,10 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     ports:
-      - "8080:8080"
+      - "${API_PORT:-8080}:8080"
     environment:
       # Development: Swagger on, demo data seeded, plain HTTP
       ASPNETCORE_ENVIRONMENT: Development
@@ -58,6 +70,8 @@ services:
 
       Storage__RootPath: /app/storage
 
+      Redis__ConnectionString: redis:6379
+
       # Mailpit catches every e-mail, nothing leaves the machine
       EmailSettings__SmtpHost: mailpit
       EmailSettings__SmtpPort: "1025"
@@ -68,7 +82,7 @@ services:
       PayOS__ClientId: ${PAYOS_CLIENT_ID:-dev-client-id}
       PayOS__ApiKey: ${PAYOS_API_KEY:-dev-api-key}
       PayOS__ChecksumKey: ${PAYOS_CHECKSUM_KEY:-dev-checksum-key}
-      PayOS__ReturnUrl: http://localhost:8080/api/orders/return
+      PayOS__ReturnUrl: http://localhost:${API_PORT:-8080}/api/orders/return
       PayOS__CancelUrl: http://localhost:3000/student?payment=cancelled
       PayOS__FrontendUrl: http://localhost:3000
 
