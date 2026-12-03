@@ -116,6 +116,35 @@ services:
         limits:
           memory: 1g
 
+  # Daily pg_dump of the database plus a tarball of the uploaded files, kept BACKUP_KEEP_DAYS days in the `backups` volume.
+  # The volume lives on the same host: copy it somewhere else too (see README "Sao lưu") or a lost disk loses the backups with it.
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: educationplatform
+      PGDATABASE: educationplatform
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./deploy/backup/backup.sh:/backup.sh:ro
+      - backups:/backups
+      - storage:/storage:ro
+    networks: [internal]
+    healthcheck:
+      # Unhealthy when the last successful backup is older than two intervals
+      test: ["CMD-SHELL", "test $$(( $$(date +%s) - $$(cat /backups/last_success 2>/dev/null || echo 0) )) -lt $$(( 2 * ${BACKUP_INTERVAL_SECONDS:-86400} ))"]
+      interval: 5m
+      timeout: 10s
+      retries: 1
+      start_period: 10m
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -142,5 +171,6 @@ networks:
 volumes:
   pgdata:
   storage:
+  backups:
   caddy_data:
   caddy_config:

@@ -25,7 +25,7 @@ Dự án bao gồm các module quản lý cốt lõi:
 Dự án tuân thủ nghiêm ngặt mô hình **Clean Architecture** nhằm đảm bảo tính linh hoạt, dễ bảo trì và mở rộng:
 
 1.  **Domain:** Chứa các Entity, Value Object, Aggregate Root và Domain Logic lõi.
-2.  **Application:** Chứa các Use Cases, Interfaces, DTOs và MediatR Commands/Queries.
+2.  **Application:** Chứa các Use Cases, Interfaces, DTOs và Commands/Queries (mediator tự viết ở `Domain/Mediation` + `Application/Dispatching`, cùng API với MediatR 12).
 3.  **Infrastructure:** Triển khai các interface từ Application (Database Persistence, External Services như PayOS).
 4.  **API:** Lớp Presentation cung cấp các RESTful API endpoints.
 
@@ -36,7 +36,7 @@ Dự án tuân thủ nghiêm ngặt mô hình **Clean Architecture** nhằm đ�
 | **.NET 10.0**             | Framework chính cho Backend           |
 | **Entity Framework Core** | ORM để giao tiếp với Database         |
 | **PostgreSQL**            | Cơ sở dữ liệu quan hệ                 |
-| **MediatR**               | Thực hiện mô hình CQRS                |
+| **Mediator nội bộ**       | Thực hiện mô hình CQRS (thay MediatR, từ v13 có phí) |
 | **Mapperly**              | Ánh xạ Entity → DTO sinh code lúc build (thiếu thuộc tính = lỗi build) |
 | **SignalR**               | Truyền thông thời gian thực           |
 | **PayOS**                 | Cổng thanh toán                       |
@@ -121,7 +121,9 @@ Khi PayOS báo thanh toán cho đơn đã trả, hệ thống ghi một `Duplica
 docker compose -f docker-compose.yml -f deploy/monitoring/docker-compose.monitoring.yml up -d
 ```
 
-Grafana http://localhost:3001 (dashboard *Education Platform* đã được provision), Prometheus http://localhost:9090. Luật cảnh báo ở `deploy/monitoring/prometheus-alerts.yml` (14 luật, kiểm bằng `promtool` và test `MonitoringContractTests`). Alertmanager/kênh nhận cảnh báo chưa được cấu hình: cần nối vào hệ thống thông báo của bạn.
+Grafana http://localhost:3001 (dashboard *Education Platform* đã được provision), Prometheus http://localhost:9090.
+
+Cùng stack này có **trace và log tập trung**: API gửi OTLP tới collector, collector chuyển metric → Prometheus, trace → Tempo, log → Loki. Mỗi request là một trace gồm span HTTP, một span cho mỗi command/query (tên request, ví dụ `LoginCommand`) và một span cho mỗi câu SQL. Log mang sẵn `trace_id`, nên trong Grafana *Explore* có thể nhảy từ log sang trace và ngược lại. Header `X-Correlation-Id` (nếu client gửi, hoặc server tự sinh) có ở log (`CorrelationId`), ở response và ở span (`correlation.id`): tìm trace trong Tempo bằng `{ span.correlation.id = "..." }`. Chỉ bật khi đặt `OpenTelemetry:OtlpEndpoint`; log ghi cả ra console như cũ. Lưu ý log của EF Core ở mức Information khá nhiều (mỗi câu SQL): ở production nên đặt `Serilog:MinimumLevel:Override:Microsoft.EntityFrameworkCore` = `Warning`. Luật cảnh báo ở `deploy/monitoring/prometheus-alerts.yml` (14 luật, kiểm bằng `promtool` và test `MonitoringContractTests`). Alertmanager/kênh nhận cảnh báo chưa được cấu hình: cần nối vào hệ thống thông báo của bạn.
 
 ### 🔥 Load test (k6)
 
@@ -130,9 +132,14 @@ docker compose -f docker-compose.yml -f loadtests/docker-compose.loadtest.yml up
 ./loadtests/run.ps1 login
 ./loadtests/run.ps1 webhook -Env RATE=100,DURATION=60s
 ./loadtests/run.ps1 checkout -Env VUS=25
+./loadtests/run.ps1 browse -Env RATE=300,DURATION=30s   # khách vào xem danh sách/chi tiết khoá học, đánh giá
 ```
 
 Overlay load test tắt rate limit và dùng cổng thanh toán giả (`PayOS__UseFakeGateway=true`, **bị từ chối khi chạy Production**). Chỉ dùng cho môi trường dev. Ba kịch bản (`loadtests/k6/`) đều có ngưỡng pass/fail. Lần chạy đầu sau khi khởi động container có thể chậm hơn nhiều vì chưa warm-up.
+
+Kết quả tham khảo (máy dev, một instance, Docker Desktop): kịch bản `browse` 400 req/s chạy ổn với p95 dưới 10 ms nhờ output cache của các endpoint công khai; **tắt cache** (`OutputCache__Enabled=false`) thì cùng tải làm API quá tải (p95 ~2,6 s, mất hàng nghìn iteration), tức là cache đang gánh phần lớn tải đọc và truy vấn danh sách khoá học là điểm nghẽn nếu cache bị bỏ qua (ví dụ người dùng admin/giáo viên không được cache). Chưa cần HybridCache/Redis cache ở quy mô này; hãy đo lại bằng `browse` trước khi thêm.
+
+Lưu ý khi đọc kết quả trên Docker Desktop (Windows/WSL2): đồng hồ của máy ảo Docker có thể lệch vài chục giây so với máy thật và nhảy lại khi đồng bộ, khiến k6 báo `max` khoảng 1m12s (thậm chí `min` âm) dù server không hề chậm (log API không có request nào quá vài giây). Hãy nhìn p95/p99 và `http_req_failed`, không nhìn `max`. Chạy nightly trên GitHub Actions (`.github/workflows/load-test.yml`) không gặp lỗi này.
 
 ### 🔔 Thông báo
 
@@ -213,6 +220,21 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --scale api
 
 Triển khai bản mới: đặt `API_IMAGE=...:<git sha>` (không dùng `latest` để rollout lặp lại được) rồi chạy lại lệnh `up -d`; `migrate` chạy lại trước, nếu migration lỗi thì API cũ vẫn chạy. Caddy chỉ tin header `X-Forwarded-*` từ mạng nội bộ `172.29.0.0/24`. Đây là cấu hình mẫu cho một VPS; chưa được chạy thử trên server thật trong repo này.
 
+### 💾 Sao lưu & khôi phục
+
+Stack production có service `backup` (`deploy/backup/backup.sh`): mỗi `BACKUP_INTERVAL_SECONDS` (mặc định 1 ngày) chạy `pg_dump` định dạng custom, kiểm tra file đọc lại được rồi mới đổi tên thành `db-<thời gian>.dump`; kèm `storage-<thời gian>.tar.gz` (video, file đã upload). Giữ `BACKUP_KEEP_DAYS` ngày (mặc định 14) trong volume `backups`. Container báo *unhealthy* nếu lần backup thành công gần nhất cũ hơn 2 chu kỳ.
+
+**Volume `backups` nằm cùng máy với database**: mất ổ đĩa là mất cả hai. Hãy sao chép nó ra nơi khác (object storage, máy khác) bằng công cụ của bạn, ví dụ `rclone` theo cron. Phần này không có sẵn vì cần tài khoản lưu trữ ngoài.
+
+Backup chưa kiểm chứng thì chưa phải backup. Thử khôi phục vào một Postgres tạm (không đụng DB thật):
+
+```powershell
+docker run --rm -v backups:/b alpine ls /b          # xem các file
+sh deploy/backup/restore-drill.sh path/to/db-XXXX.dump
+```
+
+Script dựng container Postgres tạm, `pg_restore`, kiểm số bảng/migration/user rồi xoá container; thoát mã 0 khi dữ liệu hợp lệ. Nên chạy định kỳ (mỗi tháng) và sau mỗi lần đổi hạ tầng. Khôi phục thật: `pg_restore --clean --if-exists --no-owner -d educationplatform db-XXXX.dump` trên DB đã dừng API. Đã thử drill trên bản dump của stack dev (29 bảng, 19 migration); chưa thử trên server production thật. Backup theo thời điểm (PITR/WAL) chưa có: mất tối đa một chu kỳ dữ liệu.
+
 ### 🧠 Redis (khi chạy nhiều instance)
 
 Mặc định mỗi instance giữ trạng thái trong bộ nhớ, đủ cho một instance. Đặt `Redis__ConnectionString=host:6379` để chia sẻ giữa các instance:
@@ -289,8 +311,9 @@ Mỗi request được gắn một `CorrelationId` (đọc từ header `X-Correl
 
 - **`.github/workflows/dotnet-ci.yml`**: chạy trên mọi push/PR vào `main`, `develop`, `master`.
   - Job `build-and-test`: kiểm tra format, build, quét lỗ hổng NuGet, chạy toàn bộ test (unit + integration, có service PostgreSQL đi kèm), kiểm tra ngưỡng coverage.
-  - Job `docker` (chạy sau khi test pass): build Docker image trên mọi PR (Dockerfile hỏng sẽ làm PR đỏ), quét bằng **Trivy** (fail khi có lỗ hổng CRITICAL/HIGH đã có bản vá), kiểm tra `docker-compose.prod.yml` hợp lệ, và chỉ khi push vào `main` mới đẩy image lên Docker Hub (tag `latest` và tag theo commit SHA). Cần secret `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`.
-- **`.github/dependabot.yml`**: mỗi tuần mở PR nâng NuGet (gộp minor/patch thành một PR), GitHub Actions và image Docker. Bỏ qua bản major của EF Core/ASP.NET/image .NET (app đang ở .NET 10 LTS) và MediatR (từ v13 là phần mềm có phí).
+  - Job `docker` (chạy sau khi test pass): build Docker image trên mọi PR (Dockerfile hỏng sẽ làm PR đỏ), quét bằng **Trivy** (fail khi có lỗ hổng CRITICAL/HIGH đã có bản vá), quét repo tìm secret/cấu hình không an toàn, xuất **SBOM** (CycloneDX, tải về ở phần artifact của run), kiểm tra `docker-compose.prod.yml` hợp lệ, và chỉ khi push vào `main` mới đẩy image lên Docker Hub (tag `latest` và tag theo commit SHA). Cần secret `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`.
+- **`.github/dependabot.yml`**: mỗi tuần mở PR nâng NuGet (gộp minor/patch thành một PR), GitHub Actions và image Docker. Bỏ qua bản major của EF Core/ASP.NET/image .NET (app đang ở .NET 10 LTS).
+- **`.github/workflows/load-test.yml`**: mỗi đêm (và chạy tay được) dựng stack với overlay load test rồi chạy 4 kịch bản k6; vượt ngưỡng p95/tỉ lệ lỗi thì run đỏ. Không chạy trên PR vì runner dùng chung nên số đo dao động, hãy xem theo xu hướng.
 - **`.github/workflows/codeql.yml`**: quét bảo mật tĩnh (CodeQL) cho code C#.
 
 ## 🤝 Nhóm Thực Hiện

@@ -19,9 +19,6 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: Microsoft.Extensions.*
         update-types: [version-update:semver-major]
-      # MediatR 13+ is commercially licensed, so a major bump needs a human decision
-      - dependency-name: MediatR
-        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
