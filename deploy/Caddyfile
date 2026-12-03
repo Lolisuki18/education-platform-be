@@ -1,0 +1,25 @@
+# TLS reverse proxy for docker-compose.prod.yml. Caddy gets and renews the certificate for API_DOMAIN by itself
+# (the domain must point to this server and ports 80 and 443 must be reachable from the internet).
+{$API_DOMAIN} {
+	encode zstd gzip
+
+	# Several instances behind one name: Caddy spreads the requests and skips an instance that fails its health check
+	reverse_proxy api:8080 {
+		lb_policy least_conn
+		health_uri /readiness
+		health_interval 10s
+
+		# SignalR (WebSocket) and large uploads need no buffering in the proxy
+		flush_interval -1
+	}
+
+	request_body {
+		# Matches the largest chunk the API accepts with some room; the API enforces its own exact limits
+		max_size 64MB
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}
