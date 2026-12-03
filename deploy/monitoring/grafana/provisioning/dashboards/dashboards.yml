@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: education-platform
+    folder: Education Platform
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

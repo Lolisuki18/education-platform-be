@@ -1,0 +1,136 @@
+# Alert rules for the business and security counters of the API (see Application/Common/PlatformMetrics.cs)
+# plus the HTTP metrics the ASP.NET Core instrumentation exports.
+#
+# Metric names are the Prometheus form of the OpenTelemetry names: "education.orders.paid" -> education_orders_paid_total,
+# "http.server.request.duration" -> http_server_request_duration_seconds_*. If your collector exports without the
+# _total suffix, adjust the names. Thresholds are starting points for a small deployment: tune them to your traffic.
+#
+# Check the file with:  promtool check rules deploy/monitoring/prometheus-alerts.yml
+# Grafana: import it under Alerting > Alert rules > Import (Prometheus/Mimir-compatible), or load it in Prometheus.
+
+groups:
+  - name: education-platform-payments
+    rules:
+      - alert: PayOSWebhookInvalidSignature
+        expr: sum(increase(education_payments_webhooks_total{result="InvalidSignature"}[15m])) > 0
+        for: 0m
+        labels: { severity: warning, area: payments }
+        annotations:
+          summary: "PayOS webhooks with an invalid signature"
+          description: >-
+            {{ $value | printf "%.0f" }} webhook(s) in 15 minutes failed signature verification. Either the checksum key is
+            wrong/rotated (real payments are being ignored) or someone is probing the endpoint. Check PayOS__ChecksumKey first.
+
+      - alert: PayOSWebhookInvalidSignatureBurst
+        expr: sum(increase(education_payments_webhooks_total{result="InvalidSignature"}[15m])) > 20
+        for: 0m
+        labels: { severity: critical, area: payments }
+        annotations:
+          summary: "Many PayOS webhooks rejected"
+          description: "More than 20 invalid-signature webhooks in 15 minutes: payments are probably not being applied."
+
+      - alert: PayOSWebhookMalformed
+        expr: sum(increase(education_payments_webhooks_total{result="Malformed"}[30m])) > 0
+        for: 0m
+        labels: { severity: warning, area: payments }
+        annotations:
+          summary: "Malformed PayOS webhook payloads"
+          description: "The webhook endpoint received payloads it could not parse. PayOS may have changed its format."
+
+      - alert: PaymentLinkCreationFailing
+        expr: sum(increase(education_payments_link_failures_total[10m])) >= 3
+        for: 0m
+        labels: { severity: critical, area: payments }
+        annotations:
+          summary: "Students cannot get a payment link"
+          description: "{{ $value | printf \"%.0f\" }} payment-link failures in 10 minutes. PayOS is refusing requests or is down; check the credentials and PayOS status."
+
+      - alert: DuplicatePaymentNeedsRefund
+        expr: sum(increase(education_payments_duplicates_total[1h])) > 0
+        for: 0m
+        labels: { severity: warning, area: payments }
+        annotations:
+          summary: "A student paid for a course they already had"
+          description: "The money was taken twice and needs a manual refund. See the admin duplicate-payments report (GET /api/v2/admin/payments/duplicates)."
+
+      - alert: OrdersCreatedButNoneCompleted
+        expr: sum(increase(education_orders_created_total{kind="paid"}[6h])) >= 5 and sum(increase(education_orders_paid_total[6h])) == 0
+        for: 0m
+        labels: { severity: warning, area: payments }
+        annotations:
+          summary: "Orders are created but none gets paid"
+          description: "At least 5 paid orders were started in 6 hours and none was completed: the webhook or the redirect may be broken."
+
+  - name: education-platform-auth
+    rules:
+      - alert: AccountLockoutSpike
+        expr: sum(increase(education_auth_lockouts_total[10m])) > 10
+        for: 0m
+        labels: { severity: warning, area: security }
+        annotations:
+          summary: "Many accounts locked after failed logins"
+          description: "{{ $value | printf \"%.0f\" }} accounts locked in 10 minutes: likely credential stuffing against /auth/login."
+
+      - alert: LoginFailureRateHigh
+        expr: sum(rate(education_security_events_total{event="login_failed"}[5m])) > 1
+        for: 10m
+        labels: { severity: warning, area: security }
+        annotations:
+          summary: "Sustained failed-login rate"
+          description: "More than one failed login per second for 10 minutes."
+
+      - alert: RefreshTokenReplayDetected
+        expr: sum(increase(education_auth_refresh_token_replays_total[1h])) > 0
+        for: 0m
+        labels: { severity: warning, area: security }
+        annotations:
+          summary: "A rotated refresh token was used again"
+          description: "Possible token theft: every session of the affected user was revoked. Look at the security events of that account."
+
+  - name: education-platform-platform
+    rules:
+      - alert: EmailDeliveryFailing
+        expr: sum(increase(education_emails_total{result="failed"}[30m])) > 0
+        for: 0m
+        labels: { severity: warning, area: email }
+        annotations:
+          summary: "E-mails could not be delivered"
+          description: "The outbox gave up on at least one e-mail (verification codes, receipts). Check the SMTP settings."
+
+      - alert: RedisUnavailable
+        expr: sum by (component) (rate(education_redis_fallbacks_total[5m])) > 0
+        for: 5m
+        labels: { severity: warning, area: infrastructure }
+        annotations:
+          summary: "Redis is failing; {{ $labels.component }} runs per instance"
+          description: >-
+            For 5 minutes the {{ $labels.component }} fell back to in-memory state. Nobody is refused, but rate limits and lockouts
+            are no longer shared between instances.
+
+      - alert: HighServerErrorRatio
+        expr: |
+          sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m]))
+            / sum(rate(http_server_request_duration_seconds_count[5m])) > 0.05
+        for: 10m
+        labels: { severity: critical, area: availability }
+        annotations:
+          summary: "More than 5% of requests fail with 5xx"
+          description: "The 5xx ratio has been above 5% for 10 minutes."
+
+      - alert: HighLatencyP95
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_server_request_duration_seconds_bucket[5m]))) > 1.5
+        for: 10m
+        labels: { severity: warning, area: performance }
+        annotations:
+          summary: "p95 latency above 1.5 s"
+          description: "The 95th percentile of request duration has been above 1.5 seconds for 10 minutes."
+
+      - alert: NoRequestMetrics
+        expr: absent_over_time(http_server_request_duration_seconds_count[10m])
+        for: 0m
+        labels: { severity: critical, area: availability }
+        annotations:
+          summary: "No request metrics for 10 minutes"
+          description: "The API is down, unreachable, or no longer exporting metrics."
