@@ -1,5 +1,5 @@
 using Application.Results;
-using AutoMapper;
+using Application.Mapping;
 using Domain.Common.Interfaces;
 using Domain.OrderManagement.Aggregate;
 using Domain.OrderManagement.Enum;
