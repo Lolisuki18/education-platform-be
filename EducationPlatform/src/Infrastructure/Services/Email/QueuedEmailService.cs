@@ -3,41 +3,29 @@ using Application.Interface;
 namespace Infrastructure.Services.Email
 {
     /// <summary>
-    /// What the application talks to: it only puts the message on the queue, so a slow or broken SMTP server
-    /// can no longer delay or fail a request. <see cref="EmailDispatchService"/> does the actual sending.
+    /// What the application talks to: it only stores the message in the outbox, so a slow or broken SMTP server
+    /// can no longer delay or fail a request, and a restart cannot lose it. <see cref="EmailDispatchService"/> does the sending.
     /// </summary>
     public class QueuedEmailService : IEmailService
     {
-        private readonly EmailQueue _queue;
+        private readonly IEmailOutbox _outbox;
 
-        public QueuedEmailService(EmailQueue queue)
+        public QueuedEmailService(IEmailOutbox outbox)
         {
-            _queue = queue;
+            _outbox = outbox;
         }
 
         public Task SendVerificationEmailAsync(string toEmail, string otp)
-        {
-            _queue.Enqueue(new EmailMessage(toEmail, "Email Verification", BuildOtpTemplate(otp)));
-            return Task.CompletedTask;
-        }
+            => _outbox.EnqueueAsync(new EmailMessage(toEmail, "Email Verification", BuildOtpTemplate(otp)));
 
         public Task SendPasswordResetEmailAsync(string toEmail, string otp)
-        {
-            _queue.Enqueue(new EmailMessage(toEmail, "Password Reset", BuildOtpTemplate(otp, "Reset Your Password", 10)));
-            return Task.CompletedTask;
-        }
+            => _outbox.EnqueueAsync(new EmailMessage(toEmail, "Password Reset", BuildOtpTemplate(otp, "Reset Your Password", 10)));
 
         public Task SendPasswordChangedEmailAsync(string toEmail)
-        {
-            _queue.Enqueue(new EmailMessage(toEmail, "Your password was changed", BuildPasswordChangedTemplate(DateTime.UtcNow)));
-            return Task.CompletedTask;
-        }
+            => _outbox.EnqueueAsync(new EmailMessage(toEmail, "Your password was changed", BuildPasswordChangedTemplate(DateTime.UtcNow)));
 
         public Task SendEmailAsync(string toEmail, string subject, string body)
-        {
-            _queue.Enqueue(new EmailMessage(toEmail, subject, body));
-            return Task.CompletedTask;
-        }
+            => _outbox.EnqueueAsync(new EmailMessage(toEmail, subject, body));
 
         internal static string BuildPasswordChangedTemplate(DateTime whenUtc)
         {

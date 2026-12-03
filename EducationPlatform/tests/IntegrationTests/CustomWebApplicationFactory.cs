@@ -27,6 +27,8 @@ namespace IntegrationTests
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Testing");
+            // The contract tests read the generated OpenAPI documents
+            builder.UseSetting("Swagger:Enabled", "true");
             builder.ConfigureAppConfiguration((context, configBuilder) =>
             {
                 configBuilder.AddInMemoryCollection(new Dictionary<string, string?>
@@ -124,6 +126,13 @@ namespace IntegrationTests
                 // E-mails are captured instead of queued for SMTP; tests read verification codes from the capture
                 services.RemoveAll<Application.Interface.IEmailService>();
                 services.AddScoped<Application.Interface.IEmailService, CapturingEmailService>();
+
+                // The background e-mail sender would compete with the outbox tests for the rows they create
+                foreach (var hosted in services.Where(d => d.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)
+                                                           && d.ImplementationType == typeof(Infrastructure.Services.Email.EmailDispatchService)).ToList())
+                {
+                    services.Remove(hosted);
+                }
 
                 // 3. Remove existing storage service registration, and add mock
                 var storageDescriptor = services.FirstOrDefault(d => d.ServiceType == typeof(Application.Interface.IStorageService));
