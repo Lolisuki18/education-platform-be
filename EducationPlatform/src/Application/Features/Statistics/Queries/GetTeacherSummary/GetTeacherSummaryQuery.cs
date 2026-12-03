@@ -59,13 +59,13 @@ namespace Application.Features.Statistics.Queries.GetTeacherSummary
                 .CountAsync(e => e.Course.TeacherID == teacherId, cancellationToken);
 
             // 3. Average Rating (from CourseReviews where the course belongs to the teacher)
-            var reviewRatings = await _context.CourseReviews
+            // The database averages; a nullable cast makes "no reviews" come back as null instead of an error
+            var averageOrNull = await _context.CourseReviews
                 .AsNoTracking()
                 .Where(r => r.Course.TeacherID == teacherId && r.DeleteAt == null)
-                .Select(r => r.Rating)
-                .ToListAsync(cancellationToken);
+                .AverageAsync(r => (double?)r.Rating, cancellationToken);
 
-            double averageRating = reviewRatings.Any() ? Math.Round(reviewRatings.Average(), 1) : 0.0;
+            double averageRating = averageOrNull.HasValue ? Math.Round(averageOrNull.Value, 1) : 0.0;
 
             // 4. Total Revenue (teacher's share from paid orders of their courses)
             var totalRevenue = await _context.Orders
@@ -99,10 +99,11 @@ namespace Application.Features.Statistics.Queries.GetTeacherSummary
 
             // 6. Monthly Revenue (for the last 6 months)
             var sixMonthsAgo = DateTime.UtcNow.AddMonths(-6);
-            var paidOrders = await _context.Orders
+            var revenueByMonth = await _context.Orders
                 .AsNoTracking()
                 .Where(o => o.Course.TeacherID == teacherId && o.PaidAt != null && o.PaidAt >= sixMonthsAgo)
-                .Select(o => new { o.PaidAt, o.TeacherAmount })
+                .GroupBy(o => new { o.PaidAt!.Value.Year, o.PaidAt!.Value.Month })
+                .Select(g => new { g.Key.Year, g.Key.Month, Revenue = g.Sum(o => o.TeacherAmount) })
                 .ToListAsync(cancellationToken);
 
             var monthlyRevenueList = new List<MonthlyRevenuePointDTO>();
@@ -111,9 +112,9 @@ namespace Application.Features.Statistics.Queries.GetTeacherSummary
                 var monthDate = DateTime.UtcNow.AddMonths(-i);
                 var monthLabel = monthDate.ToString("yyyy-MM");
 
-                var monthRevenue = paidOrders
-                    .Where(o => o.PaidAt!.Value.Year == monthDate.Year && o.PaidAt.Value.Month == monthDate.Month)
-                    .Sum(o => o.TeacherAmount);
+                var monthRevenue = revenueByMonth
+                    .Where(o => o.Year == monthDate.Year && o.Month == monthDate.Month)
+                    .Sum(o => o.Revenue);
 
                 monthlyRevenueList.Add(new MonthlyRevenuePointDTO
                 {
