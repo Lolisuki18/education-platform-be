@@ -1,8 +1,7 @@
 using Application.Results;
 using MediatR;
 using Application.Interface;
-using AutoMapper;
-using AutoMapper.QueryableExtensions;
+using Application.Mapping;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Linq;
@@ -34,13 +33,11 @@ namespace Application.Features.Courses.Queries.GetCoursesPaged
     public class GetCoursesPagedQueryHandler : IRequestHandler<GetCoursesPagedQuery, PagedResult<CourseDTO>>
     {
         private readonly IApplicationDBContext _context;
-        private readonly IMapper _mapper;
         private readonly ICurrentUser _currentUser;
 
-        public GetCoursesPagedQueryHandler(IApplicationDBContext context, IMapper mapper, ICurrentUser currentUser)
+        public GetCoursesPagedQueryHandler(IApplicationDBContext context, ICurrentUser currentUser)
         {
             _context = context;
-            _mapper = mapper;
             _currentUser = currentUser;
         }
 
@@ -91,7 +88,7 @@ namespace Application.Features.Courses.Queries.GetCoursesPaged
                 .OrderByDescending(c => c.CreatedAt)
                 .Skip((request.PageIndex - 1) * request.PageSize)
                 .Take(request.PageSize)
-                .ProjectTo<CourseDTO>(_mapper.ConfigurationProvider)
+                .ProjectToDto()
                 .ToListAsync(cancellationToken);
 
             return new PagedResult<CourseDTO>

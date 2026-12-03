@@ -1,7 +1,7 @@
 using MediatR;
 using Application.Results;
 using Domain.Common.Interfaces;
-using AutoMapper;
+using Application.Mapping;
 using Application.Common;
 using Application.Exceptions;
 using Domain.OrderManagement.Aggregate;

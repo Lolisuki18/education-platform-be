@@ -1,7 +1,7 @@
 using Application.Results;
 using MediatR;
 using Domain.Common.Interfaces;
-using AutoMapper;
+using Application.Mapping;
 using Application.Interface;
 using Application.Exceptions;
 using Domain.EnrollmentManagement.Aggregate;

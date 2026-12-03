@@ -1,8 +1,7 @@
 using Application.Results;
 using MediatR;
 using Application.Interface;
-using AutoMapper;
-using AutoMapper.QueryableExtensions;
+using Application.Mapping;
 using Microsoft.EntityFrameworkCore;
 using System.Linq;
 using System.Threading;
@@ -32,12 +31,10 @@ namespace Application.Features.Courses.Queries.GetLandingPage
     public class GetLandingPageQueryHandler : IRequestHandler<GetLandingPageQuery, PagedResult<CourseDTO>>
     {
         private readonly IApplicationDBContext _context;
-        private readonly IMapper _mapper;
 
-        public GetLandingPageQueryHandler(IApplicationDBContext context, IMapper mapper)
+        public GetLandingPageQueryHandler(IApplicationDBContext context)
         {
             _context = context;
-            _mapper = mapper;
         }
 
         public async Task<PagedResult<CourseDTO>> Handle(GetLandingPageQuery request, CancellationToken cancellationToken)
@@ -64,7 +61,7 @@ namespace Application.Features.Courses.Queries.GetLandingPage
                 .OrderByDescending(c => c.PublishedAt)
                 .Skip((request.PageIndex - 1) * request.PageSize)
                 .Take(request.PageSize)
-                .ProjectTo<CourseDTO>(_mapper.ConfigurationProvider)
+                .ProjectToDto()
                 .ToListAsync(cancellationToken);
 
             return new PagedResult<CourseDTO>
