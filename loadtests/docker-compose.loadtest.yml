@@ -1,0 +1,12 @@
+# Overlay for load tests: docker compose -f docker-compose.yml -f loadtests/docker-compose.loadtest.yml up --build -d
+#
+# Turns off what would otherwise throttle a single load generator and what would call a real payment provider.
+# Development use only: never combine this with docker-compose.prod.yml.
+services:
+  api:
+    environment:
+      # One load generator comes from one IP: the per-IP limits would answer 429 to almost everything
+      RateLimiting__Enabled: "false"
+      # No call to PayOS: the checkout URL is made up and carries the order code, which the webhook scenario then pays
+      PayOS__UseFakeGateway: "true"
+      Database__SeedDemoData: "true"

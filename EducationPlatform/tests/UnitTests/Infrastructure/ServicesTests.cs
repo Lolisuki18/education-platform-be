@@ -157,89 +157,47 @@ namespace UnitTests.InfrastructureTests
         }
     }
 
-    public class EmailQueueTests
+    public class EmailOutboxUnitTests
     {
         [Fact]
-        public async Task QueuedService_ShouldOnlyEnqueueAndNeverTouchSmtp()
+        public async Task QueuedService_ShouldOnlyStoreInTheOutboxAndNeverTouchSmtp()
         {
-            var queue = new EmailQueue(NullLogger<EmailQueue>.Instance);
-            var service = new QueuedEmailService(queue);
+            var outbox = new Mock<IEmailOutbox>();
+            var stored = new List<EmailMessage>();
+            outbox.Setup(o => o.EnqueueAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()))
+                .Callback<EmailMessage, CancellationToken>((m, _) => stored.Add(m))
+                .Returns(Task.CompletedTask);
+            var service = new QueuedEmailService(outbox.Object);
 
             await service.SendVerificationEmailAsync("a@b.c", "123456");
             await service.SendEmailAsync("d@e.f", "Hello", "<p>Body</p>");
 
-            queue.Reader.TryRead(out var first).Should().BeTrue();
-            first!.To.Should().Be("a@b.c");
-            first.Body.Should().Contain("123456");
-            queue.Reader.TryRead(out var second).Should().BeTrue();
-            second!.Subject.Should().Be("Hello");
+            stored.Should().HaveCount(2);
+            stored[0].To.Should().Be("a@b.c");
+            stored[0].Body.Should().Contain("123456");
+            stored[1].Subject.Should().Be("Hello");
         }
 
         [Fact]
-        public async Task Dispatcher_ShouldSendEverythingThatIsQueuedBeforeShutdown()
+        public void Backoff_ShouldGrowWithEveryFailedAttempt()
         {
-            var queue = new EmailQueue(NullLogger<EmailQueue>.Instance);
-            var sender = new Mock<IEmailSender>();
-            var sent = new List<string>();
-            var firstSendStarted = new TaskCompletionSource();
-            var releaseFirstSend = new TaskCompletionSource();
+            var delays = Enumerable.Range(1, Infrastructure.Persistence.Outbox.OutboxEmail.MaxAttempts)
+                .Select(Infrastructure.Persistence.Outbox.OutboxEmail.BackoffAfter)
+                .ToList();
 
-            sender.Setup(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()))
-                .Returns(async (EmailMessage m, CancellationToken _) =>
-                {
-                    if (sent.Count == 0)
-                    {
-                        firstSendStarted.SetResult();
-                        await releaseFirstSend.Task;
-                    }
-                    sent.Add(m.To);
-                });
-            var dispatcher = new EmailDispatchService(queue, sender.Object, NullLogger<EmailDispatchService>.Instance);
-
-            queue.Enqueue(new EmailMessage("a@b.c", "s", "b"));
-            queue.Enqueue(new EmailMessage("d@e.f", "s", "b"));
-            queue.Enqueue(new EmailMessage("g@h.i", "s", "b"));
-            await dispatcher.StartAsync(CancellationToken.None);
-            await firstSendStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
-
-            // Shutdown is requested while the first message is still being sent and two more are waiting
-            var stopping = dispatcher.StopAsync(CancellationToken.None);
-            releaseFirstSend.SetResult();
-            await stopping.WaitAsync(TimeSpan.FromSeconds(10));
-
-            sent.Should().Equal("a@b.c", "d@e.f", "g@h.i");
+            delays.Should().BeInAscendingOrder();
+            delays.First().Should().BeLessThan(TimeSpan.FromMinutes(1));
         }
 
         [Fact]
-        public async Task Dispatcher_ShouldRetryAFailedSend()
+        public async Task Signal_ShouldWakeAWaiterBeforeItsTimeout()
         {
-            var queue = new EmailQueue(NullLogger<EmailQueue>.Instance);
-            var sender = new Mock<IEmailSender>();
-            var attempts = 0;
-            sender.Setup(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()))
-                .Returns(() => ++attempts < 2 ? throw new InvalidOperationException("temporary") : Task.CompletedTask);
-            var dispatcher = new EmailDispatchService(queue, sender.Object, NullLogger<EmailDispatchService>.Instance);
+            var signal = new EmailOutboxSignal();
+            var waiting = signal.WaitAsync(TimeSpan.FromSeconds(30), CancellationToken.None);
 
-            await dispatcher.SendWithRetryAsync(new EmailMessage("a@b.c", "s", "b"), CancellationToken.None);
+            signal.Notify();
 
-            attempts.Should().Be(2);
-        }
-
-        [Fact]
-        public async Task Dispatcher_ShouldGiveUpWithoutThrowingWhenShuttingDown()
-        {
-            var queue = new EmailQueue(NullLogger<EmailQueue>.Instance);
-            var sender = new Mock<IEmailSender>();
-            sender.Setup(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()))
-                .ThrowsAsync(new InvalidOperationException("smtp is down"));
-            var dispatcher = new EmailDispatchService(queue, sender.Object, NullLogger<EmailDispatchService>.Instance);
-            using var stopping = new CancellationTokenSource();
-            stopping.Cancel();
-
-            Func<Task> act = () => dispatcher.SendWithRetryAsync(new EmailMessage("a@b.c", "s", "b"), stopping.Token);
-
-            await act.Should().NotThrowAsync();
-            sender.Verify(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()), Times.Once);
+            await waiting.WaitAsync(TimeSpan.FromSeconds(5));
         }
     }
 
