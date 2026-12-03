@@ -57,11 +57,30 @@ namespace Application.Features.Orders.Commands.FinishOrder
                     $"Paid amount {request.PaidAmount.Value} does not match the total of order {request.OrderCode}.");
             }
 
+            var orderRepository = _unitOfWork.GetRepository<IOrderRepository>();
+
             if (order.Status == OrderStatus.Cancelled)
             {
                 _logger.LogWarning(
                     "Order {OrderCode} was cancelled before its payment arrived; activating it because the student paid.",
                     order.OrderCode);
+
+                // Cancelling gave the coupons back, but the student paid the discounted price: take them again,
+                // otherwise the same discount could be used a second time.
+                foreach (var coupon in await orderRepository.GetCouponsByIds(order.CouponIds, cancellationToken))
+                {
+                    if (coupon.CanBeApplied())
+                    {
+                        coupon.MarkAsUsed();
+                    }
+                    else
+                    {
+                        // Somebody else took the last use meanwhile; the payment is real, so the order still stands
+                        _logger.LogWarning(
+                            "Coupon {CouponId} could not be taken again for late-paid order {OrderCode}: it is no longer available.",
+                            coupon.CouponID, order.OrderCode);
+                    }
+                }
             }
 
             // Apply domain: update order status and raise OrderPaidEvent
@@ -71,7 +90,7 @@ namespace Application.Features.Orders.Commands.FinishOrder
             try
             {
                 await _unitOfWork.BeginTransactionAsync();
-                await _unitOfWork.GetRepository<IOrderRepository>().UpdateAsync(order.OrderID, order, cancellationToken);
+                await orderRepository.UpdateAsync(order.OrderID, order, cancellationToken);
                 await _unitOfWork.CommitAsync(order.StudentID.ToString());
 
                 PlatformMetrics.OrdersPaid.Add(1);

@@ -20,6 +20,10 @@ namespace Application.Common
         public static readonly Counter<long> OrdersPaid =
             Meter.CreateCounter<long>("education.orders.paid", description: "Orders paid");
 
+        /// <summary>A student paid for a course they were already enrolled in: the money needs a manual refund.</summary>
+        public static readonly Counter<long> DuplicatePayments =
+            Meter.CreateCounter<long>("education.payments.duplicates", description: "Payments for a course the student already had");
+
         /// <summary>Unpaid orders cancelled after their payment link expired.</summary>
         public static readonly Counter<long> OrdersCancelled =
             Meter.CreateCounter<long>("education.orders.cancelled", description: "Unpaid orders cancelled");

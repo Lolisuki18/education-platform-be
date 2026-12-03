@@ -131,7 +131,11 @@ namespace Application.Features.Orders.Commands.CreateOrder
             }
             catch (DbUpdateException)
             {
-                throw new ConflictException("You already have an order awaiting payment for this course.");
+                // Only a second order awaiting payment is a conflict; anything else (lost connection, ...) is a real error
+                if (await orderRepository.GetAwaitingPaymentOrder(studentId, request.CourseID, cancellationToken) != null)
+                    throw new ConflictException("You already have an order awaiting payment for this course.");
+
+                throw;
             }
 
             if (order.IsPaid)
