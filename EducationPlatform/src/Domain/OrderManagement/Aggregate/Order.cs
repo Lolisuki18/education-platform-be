@@ -86,7 +86,7 @@ namespace Domain.OrderManagement.Aggregate
                    + System.Security.Cryptography.RandomNumberGenerator.GetInt32(1000);
         }
 
-        public bool IsPaid => Status == OrderStatus.Pending;
+        public bool IsPaid => Status == OrderStatus.Paid;
 
         public decimal TotalAmount => PlatformAmount + TeacherAmount;
 
@@ -106,11 +106,11 @@ namespace Domain.OrderManagement.Aggregate
 
         public void StudentPaid(DateTime? paidAt)
         {
-            if (Status == OrderStatus.Pending)
+            if (Status == OrderStatus.Paid)
                 return;
 
             // A cancelled order can still be paid late: PayOS is the source of truth for the money.
-            Status = OrderStatus.Pending;
+            Status = OrderStatus.Paid;
             PaidAt = paidAt ?? DateTime.UtcNow;
 
             AddDomainEvent(new OrderPaidEvent(OrderID, StudentID, CourseID, PaidAt.Value));
