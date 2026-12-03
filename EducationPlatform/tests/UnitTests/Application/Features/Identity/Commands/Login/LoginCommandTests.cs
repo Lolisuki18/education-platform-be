@@ -215,6 +215,7 @@ namespace UnitTests.Application.Features.Identity.Commands.Login
 
             await act.Should().ThrowAsync<AuthenticateException>();
             _mockAttemptTracker.Verify(t => t.RegisterFailure(email), Times.Once);
+            _mockAttemptTracker.Verify(t => t.RegisterFailure($"login:{email}|unknown"), Times.Once);
             _mockAttemptTracker.Verify(t => t.Reset(It.IsAny<string>()), Times.Never);
         }
 
@@ -222,12 +223,38 @@ namespace UnitTests.Application.Features.Identity.Commands.Login
         public async Task Handle_LockedOutAccount_ShouldThrowTooManyRequestsWithoutHittingTheDatabase()
         {
             var email = "test@gmail.com";
-            _mockAttemptTracker.Setup(t => t.IsLockedOut(email)).Returns(true);
+            _mockAttemptTracker.Setup(t => t.IsLockedOut(email, LoginCommandHandler.MaxFailuresPerAccount)).Returns(true);
 
             Func<Task> act = async () => await _handler.Handle(new LoginCommand { Email = email, Password = "password123" }, CancellationToken.None);
 
             await act.Should().ThrowAsync<TooManyRequestsException>();
             _mockUserRepository.Verify(r => r.GetUserByEmail(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task Handle_LockedOutAddress_ShouldThrowTooManyRequests()
+        {
+            var email = "test@gmail.com";
+            _mockAttemptTracker.Setup(t => t.IsLockedOut($"login:{email}|10.0.0.1", LoginCommandHandler.MaxFailuresPerAddress)).Returns(true);
+
+            Func<Task> act = async () => await _handler.Handle(
+                new LoginCommand { Email = email, Password = "password123", ClientIp = "10.0.0.1" }, CancellationToken.None);
+
+            await act.Should().ThrowAsync<TooManyRequestsException>();
+        }
+
+        [Fact]
+        public async Task Handle_AnotherAddressIsLocked_ShouldStillLetTheOwnerLogIn()
+        {
+            var email = "test@gmail.com";
+            var user = new User(Guid.NewGuid(), email, "password123", "0123456789", "Test User", null, Role.Student, DateTime.UtcNow, isVerified: true);
+            _mockUserRepository.Setup(r => r.GetUserByEmail(email)).ReturnsAsync(user);
+            _mockAttemptTracker.Setup(t => t.IsLockedOut($"login:{email}|6.6.6.6", LoginCommandHandler.MaxFailuresPerAddress)).Returns(true);
+
+            var result = await _handler.Handle(
+                new LoginCommand { Email = email, Password = "password123", ClientIp = "7.7.7.7" }, CancellationToken.None);
+
+            result.Token.Should().NotBeNullOrEmpty();
         }
     }
 }

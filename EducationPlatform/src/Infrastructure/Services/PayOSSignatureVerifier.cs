@@ -16,7 +16,7 @@ namespace Infrastructure.Services
                 .OrderBy(p => p.Key, StringComparer.Ordinal)
                 .Select(p => $"{p.Key}={p.Value ?? string.Empty}"));
 
-            return string.Equals(Sign(queryString, checksumKey), signature, StringComparison.OrdinalIgnoreCase);
+            return SignatureMatches(Sign(queryString, checksumKey), signature);
         }
 
         public bool VerifyRedirectSignature(
@@ -35,7 +35,15 @@ namespace Infrastructure.Services
             // amount is not returned in PayOS redirect callbacks.
             string raw = $"cancel={cancel.ToLowerInvariant()}&code={code}&id={id}&orderCode={orderCode}&status={status}";
 
-            return string.Equals(Sign(raw, checksumKey), signature, StringComparison.OrdinalIgnoreCase);
+            return SignatureMatches(Sign(raw, checksumKey), signature);
+        }
+
+        /// <summary>Compares in constant time, so the response time says nothing about how much of a forged signature was right.</summary>
+        private static bool SignatureMatches(string expected, string actual)
+        {
+            return CryptographicOperations.FixedTimeEquals(
+                Encoding.ASCII.GetBytes(expected),
+                Encoding.ASCII.GetBytes(actual.ToLowerInvariant()));
         }
 
         private static string Sign(string raw, string checksumKey)

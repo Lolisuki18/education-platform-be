@@ -19,9 +19,11 @@ namespace Infrastructure.Services
             _cache = cache;
         }
 
-        public bool IsLockedOut(string key)
+        public bool IsLockedOut(string key) => IsLockedOut(key, MaxFailures);
+
+        public bool IsLockedOut(string key, int maxFailures)
         {
-            return _cache.TryGetValue(CacheKey(key), out int failures) && failures >= MaxFailures;
+            return _cache.TryGetValue(CacheKey(key), out int failures) && failures >= maxFailures;
         }
 
         public void RegisterFailure(string key)

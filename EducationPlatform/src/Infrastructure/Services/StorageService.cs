@@ -48,6 +48,10 @@ namespace Infrastructure.Services
             {
                 var account = new Account(cloudName, apiKey, apiSecret);
                 _cloudinary = new Cloudinary(account);
+
+                _logger.LogWarning(
+                    "Cloudinary is configured: uploaded files are delivered from public Cloudinary URLs. " +
+                    "The signed, expiring links that protect lesson videos only apply to the local storage folder.");
             }
         }
 
@@ -122,12 +126,17 @@ namespace Infrastructure.Services
             if (chunkIndex < 0 || chunkIndex >= _uploadOptions.MaxChunksPerUpload)
                 throw new BadRequestException($"Chunk index must be between 0 and {_uploadOptions.MaxChunksPerUpload - 1}.");
 
+            // Known up front only for seekable streams; the copy below enforces the limit for the others too
             var chunkLength = chunk.CanSeek ? chunk.Length : 0;
             if (chunkLength > _uploadOptions.MaxChunkBytes)
                 throw new BadRequestException($"A chunk cannot be larger than {_uploadOptions.MaxChunkBytes / 1024 / 1024}MB.");
 
             var tempDir = Path.Combine(root, "temp", uploadId);
-            Directory.CreateDirectory(tempDir);
+            if (!Directory.Exists(tempDir))
+            {
+                EnsureNotTooManyOpenUploads(ownerId);
+                Directory.CreateDirectory(tempDir);
+            }
 
             await EnsureOwnerAsync(tempDir, ownerId, ct);
 
@@ -140,16 +149,77 @@ namespace Infrastructure.Services
             if (storedBytes + chunkLength > _uploadOptions.MaxTotalBytesPerUpload)
                 throw new BadRequestException($"An upload cannot be larger than {_uploadOptions.MaxTotalBytesPerUpload / 1024 / 1024}MB.");
 
-            await using var output = new FileStream(
-                chunkPath,
-                FileMode.Create,
-                FileAccess.Write,
-                FileShare.None,
-                1024 * 1024,
-                useAsync: true
-            );
+            var allowedBytes = Math.Min(
+                _uploadOptions.MaxChunkBytes,
+                _uploadOptions.MaxTotalBytesPerUpload - storedBytes);
 
-            await chunk.CopyToAsync(output, ct);
+            var completed = false;
+            try
+            {
+                await using (var output = new FileStream(
+                    chunkPath,
+                    FileMode.Create,
+                    FileAccess.Write,
+                    FileShare.None,
+                    1024 * 1024,
+                    useAsync: true))
+                {
+                    var buffer = new byte[81920];
+                    long written = 0;
+                    int read;
+
+                    while ((read = await chunk.ReadAsync(buffer.AsMemory(), ct)) > 0)
+                    {
+                        written += read;
+                        if (written > allowedBytes)
+                        {
+                            throw new BadRequestException(written > _uploadOptions.MaxChunkBytes
+                                ? $"A chunk cannot be larger than {_uploadOptions.MaxChunkBytes / 1024 / 1024}MB."
+                                : $"An upload cannot be larger than {_uploadOptions.MaxTotalBytesPerUpload / 1024 / 1024}MB.");
+                        }
+
+                        await output.WriteAsync(buffer.AsMemory(0, read), ct);
+                    }
+                }
+
+                completed = true;
+            }
+            finally
+            {
+                // A half-written or oversized chunk must not stay behind and count as stored data
+                if (!completed && File.Exists(chunkPath))
+                    File.Delete(chunkPath);
+            }
+        }
+
+        /// <summary>A user can only have a few unfinished uploads at once: abandoned ones are removed after a day.</summary>
+        private void EnsureNotTooManyOpenUploads(Guid ownerId)
+        {
+            var tempRoot = Path.Combine(root, "temp");
+            if (!Directory.Exists(tempRoot))
+                return;
+
+            var open = 0;
+            foreach (var dir in Directory.EnumerateDirectories(tempRoot))
+            {
+                var markerPath = Path.Combine(dir, OwnerMarkerFileName);
+                try
+                {
+                    if (File.Exists(markerPath)
+                        && string.Equals(File.ReadAllText(markerPath).Trim(), ownerId.ToString(), StringComparison.OrdinalIgnoreCase))
+                    {
+                        open++;
+                    }
+                }
+                catch (IOException)
+                {
+                    // Being written or removed right now: not counted
+                }
+            }
+
+            if (open >= _uploadOptions.MaxOpenUploadsPerUser)
+                throw new TooManyRequestsException(
+                    $"You already have {open} unfinished uploads. Complete or wait for them to expire before starting another.");
         }
 
         /// <summary>The first chunk claims the upload; every later request must come from the same user.</summary>
@@ -255,7 +325,14 @@ namespace Infrastructure.Services
                 await input.CopyToAsync(output, ct);
             }
 
-            Directory.Delete(tempDir, true);
+            // Close the assembled file: it is uploaded (opened again) below, which a held-open write lock would block
+            await output.DisposeAsync();
+
+            if (_cloudinary == null)
+            {
+                // Local storage: the assembled file is the result, so the chunks are no longer needed
+                Directory.Delete(tempDir, true);
+            }
 
             if (_cloudinary != null)
             {
@@ -267,21 +344,37 @@ namespace Infrastructure.Services
                     Transformation = new Transformation().Quality("auto").FetchFormat("auto")
                 };
 
-                var uploadResult = await _cloudinary.UploadAsync(uploadParams, ct);
-
-                // Clean up the local assembled file
-                if (File.Exists(finalFullPath))
+                VideoUploadResult uploadResult;
+                try
                 {
-                    File.Delete(finalFullPath);
+                    uploadResult = await _cloudinary.UploadAsync(uploadParams, ct);
                 }
+                catch
+                {
+                    // The chunks stay, so the teacher can complete the upload again instead of sending the video twice
+                    DeleteIfExists(finalFullPath);
+                    throw;
+                }
+
+                // The assembled copy is not needed any more, whatever the outcome
+                DeleteIfExists(finalFullPath);
 
                 if (uploadResult.Error != null)
                     throw new Exception($"Cloudinary video upload failed: {uploadResult.Error.Message}");
+
+                // Only now is the video safe elsewhere, so the chunks can go
+                Directory.Delete(tempDir, true);
 
                 return uploadResult.SecureUrl.ToString();
             }
 
             return finalRelativePath.Replace("\\", "/");
+        }
+
+        private static void DeleteIfExists(string path)
+        {
+            if (File.Exists(path))
+                File.Delete(path);
         }
 
         public async Task<string> GetTranscriptFromVideoAsync(
