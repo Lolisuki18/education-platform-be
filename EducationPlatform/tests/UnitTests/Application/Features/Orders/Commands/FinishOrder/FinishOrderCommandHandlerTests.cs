@@ -1,7 +1,7 @@
 using Application.Exceptions;
 using Application.Features.Orders.Commands.FinishOrder;
 using Application.Results;
-using AutoMapper;
+using Application.Mapping;
 using Domain.Common.Interfaces;
 using Domain.OrderManagement.Aggregate;
 using Domain.OrderManagement.Enum;
@@ -73,7 +73,7 @@ namespace UnitTests.Application.Features.Orders.Commands.FinishOrder
                 .Setup(r => r.GetOrderByOrderCode(orderCode))
                 .ReturnsAsync(order);
 
-            var expectedDto = new OrderDTO { OrderID = orderId, Status = OrderStatus.Pending };
+            var expectedDto = new OrderDTO { OrderID = orderId, Status = OrderStatus.Paid };
             _mockMapper
                 .Setup(m => m.Map<OrderDTO>(order))
                 .Returns(expectedDto);
@@ -88,7 +88,7 @@ namespace UnitTests.Application.Features.Orders.Commands.FinishOrder
             result.OrderID.Should().Be(orderId);
 
             // Kiểm tra nghiệp vụ: Trạng thái Order cập nhật thành Pending và gán thời gian thanh toán
-            order.Status.Should().Be(OrderStatus.Pending);
+            order.Status.Should().Be(OrderStatus.Paid);
             order.PaidAt.Should().NotBeNull();
 
             _mockUnitOfWork.Verify(u => u.BeginTransactionAsync(), Times.Once);
@@ -137,7 +137,7 @@ namespace UnitTests.Application.Features.Orders.Commands.FinishOrder
 
             await _handler.Handle(new FinishOrderCommand { OrderCode = order.OrderCode, PaidAmount = 100 }, CancellationToken.None);
 
-            order.Status.Should().Be(OrderStatus.Pending);
+            order.Status.Should().Be(OrderStatus.Paid);
         }
 
         [Fact]
@@ -158,7 +158,7 @@ namespace UnitTests.Application.Features.Orders.Commands.FinishOrder
 
             await _handler.Handle(new FinishOrderCommand { OrderCode = order.OrderCode, PaidAmount = 90 }, CancellationToken.None);
 
-            order.Status.Should().Be(OrderStatus.Pending);
+            order.Status.Should().Be(OrderStatus.Paid);
             coupon.CurrentUsage.Should().Be(1);
         }
 
@@ -178,7 +178,7 @@ namespace UnitTests.Application.Features.Orders.Commands.FinishOrder
 
             await _handler.Handle(new FinishOrderCommand { OrderCode = order.OrderCode, PaidAmount = 90 }, CancellationToken.None);
 
-            order.Status.Should().Be(OrderStatus.Pending);
+            order.Status.Should().Be(OrderStatus.Paid);
             coupon.CurrentUsage.Should().Be(1);
         }
     }

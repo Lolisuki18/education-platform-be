@@ -2,7 +2,7 @@ using Application.Exceptions;
 using Application.Features.Orders.Commands.CreateOrder;
 using Application.Interface;
 using Application.Results;
-using AutoMapper;
+using Application.Mapping;
 using Domain.Common.Interfaces;
 using Domain.CourseManagement.Aggregate;
 using Domain.CourseManagement.Enum;
@@ -283,7 +283,7 @@ namespace UnitTests.Application.Features.Orders.Commands.CreateOrder
                 new CreateOrderCommand { CourseID = courseId, CouponIds = new List<Guid> { coupon.CouponID } },
                 CancellationToken.None);
 
-            result.Status.Should().Be(OrderStatus.Pending);
+            result.Status.Should().Be(OrderStatus.Paid);
             _mockPaymentService.Verify(
                 p => p.CreatePaymentLinkAsync(It.IsAny<long>(), It.IsAny<decimal>(), It.IsAny<string>()),
                 Times.Never);

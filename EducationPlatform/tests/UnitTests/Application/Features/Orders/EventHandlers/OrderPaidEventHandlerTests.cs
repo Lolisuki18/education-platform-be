@@ -28,6 +28,7 @@ namespace UnitTests.Application.Features.Orders.EventHandlers
         private readonly Mock<IUserRepository> _mockUserRepository;
         private readonly Mock<ICourseRepository> _mockCourseRepository;
         private readonly Mock<IOrderRepository> _mockOrderRepository;
+        private readonly Mock<IDuplicatePaymentRepository> _mockDuplicates = new();
         private readonly Mock<IEmailService> _mockEmailService;
         private readonly Mock<IAfterCommitQueue> _mockAfterCommit;
         private readonly Mock<ILogger<OrderPaidEventHandler>> _mockLogger;
@@ -53,6 +54,7 @@ namespace UnitTests.Application.Features.Orders.EventHandlers
             _mockUnitOfWork.Setup(u => u.GetRepository<IUserRepository>()).Returns(_mockUserRepository.Object);
             _mockUnitOfWork.Setup(u => u.GetRepository<ICourseRepository>()).Returns(_mockCourseRepository.Object);
             _mockUnitOfWork.Setup(u => u.GetRepository<IOrderRepository>()).Returns(_mockOrderRepository.Object);
+            _mockUnitOfWork.Setup(u => u.GetRepository<IDuplicatePaymentRepository>()).Returns(_mockDuplicates.Object);
 
             _mockEnrollmentRepository
                 .Setup(r => r.IsStudentEnrolled(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
@@ -105,6 +107,42 @@ namespace UnitTests.Application.Features.Orders.EventHandlers
                 It.Is<It.IsAnyType>((state, _) => state.ToString()!.Contains("Duplicate payment")),
                 null,
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task Handle_AlreadyEnrolled_ShouldPutThePaymentOnTheRefundWorklist()
+        {
+            var order = new Order(Guid.NewGuid(), Commission.Create(0.15m, 100m), Guid.NewGuid(), Guid.NewGuid(), null);
+            var notification = new OrderPaidEvent(order.OrderID, order.StudentID, order.CourseID, DateTime.UtcNow);
+            _mockEnrollmentRepository
+                .Setup(r => r.IsStudentEnrolled(notification.StudentID, notification.CourseID, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(true);
+            _mockOrderRepository.Setup(r => r.GetByIdAsync(order.OrderID, It.IsAny<CancellationToken>())).ReturnsAsync(order);
+
+            await _handler.Handle(notification, CancellationToken.None);
+
+            _mockDuplicates.Verify(r => r.Add(It.Is<DuplicatePayment>(d =>
+                d.OrderID == order.OrderID
+                && d.StudentID == order.StudentID
+                && d.CourseID == order.CourseID
+                && d.Amount == order.PlatformAmount + order.TeacherAmount
+                && d.Status == Domain.OrderManagement.Enum.DuplicatePaymentStatus.Open)), Times.Once);
+        }
+
+        [Fact]
+        public async Task Handle_AlreadyEnrolled_ShouldNotRecordTheSameOrderTwice()
+        {
+            var order = new Order(Guid.NewGuid(), Commission.Create(0.15m, 100m), Guid.NewGuid(), Guid.NewGuid(), null);
+            var notification = new OrderPaidEvent(order.OrderID, order.StudentID, order.CourseID, DateTime.UtcNow);
+            _mockEnrollmentRepository
+                .Setup(r => r.IsStudentEnrolled(notification.StudentID, notification.CourseID, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(true);
+            _mockOrderRepository.Setup(r => r.GetByIdAsync(order.OrderID, It.IsAny<CancellationToken>())).ReturnsAsync(order);
+            _mockDuplicates.Setup(r => r.ExistsForOrderAsync(order.OrderID, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+            await _handler.Handle(notification, CancellationToken.None);
+
+            _mockDuplicates.Verify(r => r.Add(It.IsAny<DuplicatePayment>()), Times.Never);
         }
 
         [Fact]
