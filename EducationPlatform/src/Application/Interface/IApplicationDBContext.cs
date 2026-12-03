@@ -16,6 +16,7 @@ namespace Application.Interface
         DbSet<User> Users { get; }
         DbSet<Enrollment> Enrollments { get; }
         DbSet<Order> Orders { get; }
+        DbSet<DuplicatePayment> DuplicatePayments { get; }
         DbSet<CourseReview> CourseReviews { get; }
 
         // Add other sets as needed for queries

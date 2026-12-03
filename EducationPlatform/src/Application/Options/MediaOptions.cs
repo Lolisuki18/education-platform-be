@@ -18,5 +18,12 @@ namespace Application.Options
         /// (subdomains included). Empty means any https host is accepted.
         /// </summary>
         public string[] AllowedExternalHosts { get; set; } = Array.Empty<string>();
+
+        /// <summary>
+        /// Cloudinary token-based authentication key (needs that add-on on the Cloudinary account). When set, links to
+        /// Cloudinary videos expire after <see cref="UrlLifetimeMinutes"/>. When empty, links are still signed (the video
+        /// is not public) but they do not expire.
+        /// </summary>
+        public string? CloudinaryTokenKey { get; set; }
     }
 }
