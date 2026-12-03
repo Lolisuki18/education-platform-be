@@ -14,9 +14,13 @@ namespace Infrastructure.Services
 
         private readonly IMemoryCache _cache;
 
-        public MemoryLoginAttemptTracker(IMemoryCache cache)
+        private readonly bool _recordMetrics;
+
+        /// <param name="recordMetrics">False when this tracker only backs up a Redis one, which counts the lockouts itself.</param>
+        public MemoryLoginAttemptTracker(IMemoryCache cache, bool recordMetrics = true)
         {
             _cache = cache;
+            _recordMetrics = recordMetrics;
         }
 
         public bool IsLockedOut(string key) => IsLockedOut(key, MaxFailures);
@@ -35,7 +39,7 @@ namespace Infrastructure.Services
             _cache.Set(cacheKey, failures + 1, LockoutDuration);
 
             // Counted when the account becomes locked, not for every attempt that follows
-            if (failures + 1 == MaxFailures)
+            if (_recordMetrics && failures + 1 == MaxFailures)
                 Application.Common.PlatformMetrics.AccountLockouts.Add(1);
         }
 

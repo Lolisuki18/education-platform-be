@@ -39,19 +39,12 @@ namespace Infrastructure.Services
             root = configuration["Storage:RootPath"]
                    ?? throw new InvalidOperationException("Storage:RootPath is not configured");
 
-            var cloudName = configuration["Cloudinary:CloudName"];
-            var apiKey = configuration["Cloudinary:ApiKey"];
-            var apiSecret = configuration["Cloudinary:ApiSecret"];
-
-            if (!string.IsNullOrEmpty(cloudName) && !string.IsNullOrEmpty(apiKey) && !string.IsNullOrEmpty(apiSecret) &&
-                cloudName != "YOUR_CLOUD_NAME" && apiKey != "YOUR_API_KEY" && apiSecret != "YOUR_API_SECRET")
+            _cloudinary = CloudinaryFactory.TryCreate(configuration);
+            if (_cloudinary != null)
             {
-                var account = new Account(cloudName, apiKey, apiSecret);
-                _cloudinary = new Cloudinary(account);
-
-                _logger.LogWarning(
-                    "Cloudinary is configured: uploaded files are delivered from public Cloudinary URLs. " +
-                    "The signed, expiring links that protect lesson videos only apply to the local storage folder.");
+                _logger.LogInformation(
+                    "Cloudinary is configured: lesson videos are uploaded as 'authenticated' assets and reached only through signed links. " +
+                    "Images and other files stay public.");
             }
         }
 
@@ -341,6 +334,8 @@ namespace Infrastructure.Services
                 {
                     File = new FileDescription(finalFullPath),
                     Folder = "education-platform/videos",
+                    // Not public: the only way to watch it is a link signed by this API (see CloudinaryMediaUrlSigner)
+                    Type = CloudinaryVideoUrl.DeliveryType,
                     Transformation = new Transformation().Quality("auto").FetchFormat("auto")
                 };
 
@@ -418,7 +413,9 @@ namespace Infrastructure.Services
                         int uploadIndex = -1;
                         for (int i = 0; i < segments.Length; i++)
                         {
-                            if (segments[i].Trim('/').Equals("upload", StringComparison.OrdinalIgnoreCase))
+                            var name = segments[i].Trim('/');
+                            if (name.Equals("upload", StringComparison.OrdinalIgnoreCase)
+                                || name.Equals(CloudinaryVideoUrl.DeliveryType, StringComparison.OrdinalIgnoreCase))
                             {
                                 uploadIndex = i;
                                 break;
@@ -428,6 +425,11 @@ namespace Infrastructure.Services
                         if (uploadIndex != -1 && uploadIndex + 1 < segments.Length)
                         {
                             int startIndex = uploadIndex + 1;
+                            // Signed delivery URLs carry a signature segment: s--xxxxxxxx--
+                            if (segments[startIndex].StartsWith("s--", StringComparison.Ordinal))
+                            {
+                                startIndex++;
+                            }
                             if (segments[startIndex].StartsWith("v") && segments[startIndex].Length > 1 && char.IsDigit(segments[startIndex][1]))
                             {
                                 startIndex++;
@@ -437,7 +439,8 @@ namespace Infrastructure.Services
                             var lastDot = publicIdWithExtension.LastIndexOf('.');
                             var publicId = lastDot != -1 ? publicIdWithExtension.Substring(0, lastDot) : publicIdWithExtension;
 
-                            var isVideo = relativePath.Contains("/video/upload/");
+                            var isAuthenticated = segments[uploadIndex].Trim('/').Equals(CloudinaryVideoUrl.DeliveryType, StringComparison.OrdinalIgnoreCase);
+                            var isVideo = relativePath.Contains("/video/upload/") || relativePath.Contains("/video/authenticated/");
                             var isRaw = relativePath.Contains("/raw/upload/");
                             var resourceType = isVideo ? ResourceType.Video : (isRaw ? ResourceType.Raw : ResourceType.Image);
 
@@ -445,6 +448,8 @@ namespace Infrastructure.Services
                             {
                                 ResourceType = resourceType
                             };
+                            if (isAuthenticated)
+                                deletionParams.Type = CloudinaryVideoUrl.DeliveryType;
                             await _cloudinary.DestroyAsync(deletionParams);
                         }
                     }
