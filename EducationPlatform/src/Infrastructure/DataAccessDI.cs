@@ -38,7 +38,11 @@ namespace Infrastructure
                 .Bind(configuration.GetSection(Application.Options.MediaOptions.SectionName));
 
             services.AddSingleton(TimeProvider.System);
-            services.AddSingleton<Application.Interface.IMediaUrlSigner, Infrastructure.Services.HmacMediaUrlSigner>();
+            services.AddSingleton<Infrastructure.Services.HmacMediaUrlSigner>();
+            services.AddSingleton<Application.Interface.IMediaUrlSigner>(sp => new Infrastructure.Services.CloudinaryMediaUrlSigner(
+                sp.GetRequiredService<Infrastructure.Services.HmacMediaUrlSigner>(),
+                Infrastructure.Services.CloudinaryFactory.TryCreate(sp.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()),
+                sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<Application.Options.MediaOptions>>()));
 
             services.AddOptions<Application.Options.EmailOptions>()
                 .Bind(configuration.GetSection(Application.Options.EmailOptions.SectionName));
@@ -69,6 +73,7 @@ namespace Infrastructure
             services.AddScoped<IEnrollmentRepository, EnrollmentRepository>();
             services.AddScoped<IGradeRepository, GradeRepository>();
             services.AddScoped<IOrderRepository, OrderRepository>();
+            services.AddScoped<IDuplicatePaymentRepository, DuplicatePaymentRepository>();
             services.AddScoped<ICouponRepository, CouponRepository>();
             services.AddScoped<IPolicyRepository, PolicyRepository>();
             services.AddScoped<ISubjectRepository, SubjectRepository>();
@@ -82,14 +87,40 @@ namespace Infrastructure
             services.AddScoped<Application.Interface.ICurrentUser, Infrastructure.Services.CurrentUser>();
             services.AddScoped<Application.Interface.ITokenService, Infrastructure.Services.JwtTokenService>();
             services.AddMemoryCache();
-            services.AddSingleton<Application.Interface.ILoginAttemptTracker, Infrastructure.Services.MemoryLoginAttemptTracker>();
-            services.AddSingleton<Application.Interface.IUserActivityCache, Infrastructure.Services.MemoryUserActivityCache>();
+
+            // With Redis the state that must be the same on every instance (login lockouts, account status changes)
+            // is shared; without it each instance keeps its own, which is fine for a single instance.
+            var redisConnection = configuration["Redis:ConnectionString"];
+            if (!string.IsNullOrWhiteSpace(redisConnection))
+            {
+                services.AddSingleton<StackExchange.Redis.IConnectionMultiplexer>(_ =>
+                {
+                    // Keep retrying in the background instead of failing the start-up when Redis is a little late
+                    var options = StackExchange.Redis.ConfigurationOptions.Parse(redisConnection);
+                    options.AbortOnConnectFail = false;
+                    return StackExchange.Redis.ConnectionMultiplexer.Connect(options);
+                });
+                services.AddSingleton(sp => new Infrastructure.Services.MemoryLoginAttemptTracker(
+                    sp.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>(), recordMetrics: false));
+                services.AddSingleton<Application.Interface.ILoginAttemptTracker, Infrastructure.Services.RedisLoginAttemptTracker>();
+                services.AddSingleton<Application.Interface.IUserActivityCache, Infrastructure.Services.RedisUserActivityCache>();
+            }
+            else
+            {
+                services.AddSingleton<Application.Interface.ILoginAttemptTracker, Infrastructure.Services.MemoryLoginAttemptTracker>();
+                services.AddSingleton<Application.Interface.IUserActivityCache, Infrastructure.Services.MemoryUserActivityCache>();
+            }
 
             services.AddScoped<Application.Interface.IPersonalDataReader, Infrastructure.Services.PersonalDataReader>();
-            services.AddScoped<Application.Interface.IPaymentService, Infrastructure.Services.PayOSPaymentService>();
+            if (configuration.GetValue("PayOS:UseFakeGateway", false))
+                services.AddScoped<Application.Interface.IPaymentService, Infrastructure.Services.FakePaymentService>();
+            else
+                services.AddScoped<Application.Interface.IPaymentService, Infrastructure.Services.PayOSPaymentService>();
             services.AddScoped<Application.Interface.IPayOSSignatureVerifier, Infrastructure.Services.PayOSSignatureVerifier>();
-            // E-mails are queued and sent by a background service, so SMTP trouble never reaches the request
-            services.AddSingleton<Infrastructure.Services.Email.EmailQueue>();
+            // E-mails are stored in a database outbox and sent by a background service: SMTP trouble never reaches
+            // the request, and nothing is lost when the process restarts
+            services.AddSingleton<Infrastructure.Services.Email.EmailOutboxSignal>();
+            services.AddSingleton<Infrastructure.Services.Email.IEmailOutbox, Infrastructure.Services.Email.DatabaseEmailOutbox>();
             services.AddSingleton<Infrastructure.Services.Email.IEmailSender, Infrastructure.Services.Email.SmtpEmailSender>();
             services.AddScoped<Application.Interface.IEmailService, Infrastructure.Services.Email.QueuedEmailService>();
             services.AddHostedService<Infrastructure.Services.Email.EmailDispatchService>();
