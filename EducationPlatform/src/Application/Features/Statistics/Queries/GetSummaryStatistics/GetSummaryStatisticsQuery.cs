@@ -4,8 +4,7 @@ using Application.Features.Statistics.Queries.GetSummaryStatistic;
 using Application.Results;
 using MediatR;
 using Application.Interface;
-using AutoMapper;
-using AutoMapper.QueryableExtensions;
+using Application.Mapping;
 using Microsoft.EntityFrameworkCore;
 
 namespace Application.Features.Statistics.Queries.GetSummaryStatistics
@@ -26,13 +25,11 @@ namespace Application.Features.Statistics.Queries.GetSummaryStatistics
     public class GetSummaryStatisticsQueryHandler : IRequestHandler<GetSummaryStatisticsQuery, SummaryStatisticsResult>
     {
         private readonly IApplicationDBContext _context;
-        private readonly IMapper _mapper;
         private readonly IMediator _mediator;
 
-        public GetSummaryStatisticsQueryHandler(IApplicationDBContext context, IMapper mapper, IMediator mediator)
+        public GetSummaryStatisticsQueryHandler(IApplicationDBContext context, IMediator mediator)
         {
             _context = context;
-            _mapper = mapper;
             _mediator = mediator;
         }
 
@@ -44,12 +41,12 @@ namespace Application.Features.Statistics.Queries.GetSummaryStatistics
 
             var grades = await _context.Grades
                 .AsNoTracking()
-                .ProjectTo<GradeDTO>(_mapper.ConfigurationProvider)
+                .ProjectToDto()
                 .ToListAsync(cancellationToken);
 
             var subjects = await _context.Subjects
                 .AsNoTracking()
-                .ProjectTo<SubjectDTO>(_mapper.ConfigurationProvider)
+                .ProjectToDto()
                 .ToListAsync(cancellationToken);
 
             var summary = await _mediator.Send(new GetSummaryStatisticQuery

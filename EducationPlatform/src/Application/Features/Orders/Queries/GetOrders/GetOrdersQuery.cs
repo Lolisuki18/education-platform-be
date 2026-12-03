@@ -1,7 +1,7 @@
 using Application.Results;
 using MediatR;
 using Domain.Common.Interfaces;
-using AutoMapper;
+using Application.Mapping;
 using Domain.OrderManagement.Enum;
 using Domain.IdentityManagement.Enum;
 using Application.Exceptions;

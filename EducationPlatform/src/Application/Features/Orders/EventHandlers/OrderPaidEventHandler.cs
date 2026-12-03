@@ -47,6 +47,17 @@ namespace Application.Features.Orders.EventHandlers
                     "Duplicate payment: order {OrderId} was paid by student {StudentId} who is already enrolled in course {CourseId}. A refund may be needed.",
                     notification.OrderID, notification.StudentID, notification.CourseID);
                 PlatformMetrics.DuplicatePayments.Add(1);
+
+                // ...and put it on the administrators' refund worklist (saved together with the order)
+                var duplicates = _unitOfWork.GetRepository<IDuplicatePaymentRepository>();
+                var paidOrder = await _unitOfWork.GetRepository<IOrderRepository>().GetByIdAsync(notification.OrderID, cancellationToken);
+                if (paidOrder != null && !await duplicates.ExistsForOrderAsync(notification.OrderID, cancellationToken))
+                {
+                    duplicates.Add(new DuplicatePayment(
+                        notification.OrderID, notification.StudentID, notification.CourseID,
+                        paidOrder.PlatformAmount + paidOrder.TeacherAmount, notification.PaidAt));
+                }
+
                 return;
             }
 
