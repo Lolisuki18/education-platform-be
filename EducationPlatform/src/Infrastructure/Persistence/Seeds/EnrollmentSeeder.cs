@@ -70,13 +70,16 @@ namespace Infrastructure.Persistence.Seeds
                 //{
                 var paidAt = RandomDateBetween(random, createdAt, endDate);
                 order.StudentPaid(paidAt);
+                // The enrollment is created explicitly below (with its own dates). Left in place, the OrderPaid event would
+                // enroll the student a second time when the seed is saved, and the unique index would reject it.
+                order.ClearDomainEvents();
                 //}
 
                 orders.Add(order);
                 result.OrderIds.Add(order.OrderID);
 
                 // Enrollment if paid (Pending in your domain)
-                if (order.Status == OrderStatus.Pending)
+                if (order.Status == OrderStatus.Paid)
                 {
                     var enrolledAt = RandomDateBetween(
                         random,
