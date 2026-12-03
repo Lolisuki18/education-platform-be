@@ -1,0 +1,58 @@
+name: Load test
+
+# Nightly and on demand: starts the stack with the load-test overlay (fake payment gateway, no rate limits) and runs the
+# three k6 scenarios. Each scenario has pass/fail thresholds (error rate, p95 latency), so a slowdown fails the run.
+# Never runs on pull requests: it takes minutes and measures a shared CI runner, so use it to spot trends, not to gate merges.
+on:
+  schedule:
+    - cron: '30 19 * * *'   # 02:30 in Vietnam
+  workflow_dispatch:
+
+jobs:
+  k6:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # The scenarios join this compose network (run.ps1 default)
+      COMPOSE_PROJECT_NAME: education-platform
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Start the stack
+      run: docker compose -f docker-compose.yml -f loadtests/docker-compose.loadtest.yml up --build -d
+
+    - name: Wait until the API is ready
+      run: |
+        for i in $(seq 1 60); do
+          if curl -fs http://localhost:8080/readiness > /dev/null; then echo "ready after ${i}x5s"; exit 0; fi
+          sleep 5
+        done
+        docker compose logs api | tail -50
+        echo "API did not become ready" >&2
+        exit 1
+
+    - name: Warm up
+      # The first requests pay for JIT and connection setup; they would only add noise to the thresholds
+      run: pwsh loadtests/run.ps1 login -Env RATE=2,DURATION=10s
+
+    - name: Login
+      run: pwsh loadtests/run.ps1 login -Env RATE=10,DURATION=30s
+
+    - name: Payment webhook
+      run: pwsh loadtests/run.ps1 webhook -Env RATE=100,DURATION=30s
+
+    - name: Checkout
+      run: pwsh loadtests/run.ps1 checkout -Env VUS=10,DURATION=30s
+
+    - name: Public browsing
+      run: pwsh loadtests/run.ps1 browse -Env RATE=200,DURATION=30s
+
+    - name: Show the API log when something failed
+      if: failure()
+      run: docker compose logs api | tail -200
+
+    - name: Stop the stack
+      if: always()
+      run: docker compose -f docker-compose.yml -f loadtests/docker-compose.loadtest.yml down -v
