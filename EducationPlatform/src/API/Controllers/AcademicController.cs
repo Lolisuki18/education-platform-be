@@ -24,6 +24,7 @@ namespace API.Controllers
 {
     [ApiController]
     [ApiVersion("1.0")]
+    [ApiVersion("2.0")]
     [Route("api/academic")]
     [Route("api/v{version:apiVersion}/academic")]
     public class AcademicController : ControllerBase
@@ -42,7 +43,7 @@ namespace API.Controllers
         {
             if (includeInactive && !User.IsInRole("Admin"))
             {
-                return StatusCode(403, ApiResponse.Error("Forbidden: Only Admin can view inactive grades.", 403));
+                return this.ErrorResponse(StatusCodes.Status403Forbidden, "Forbidden: Only Admin can view inactive grades.");
             }
 
             var result = await mediator.Send(new GetGradesQuery { IncludeInactive = includeInactive }, HttpContext.RequestAborted);
@@ -56,7 +57,7 @@ namespace API.Controllers
         {
             if (includeInactive && !User.IsInRole("Admin"))
             {
-                return StatusCode(403, ApiResponse.Error("Forbidden: Only Admin can view inactive subjects.", 403));
+                return this.ErrorResponse(StatusCodes.Status403Forbidden, "Forbidden: Only Admin can view inactive subjects.");
             }
 
             var result = await mediator.Send(new GetSubjectsQuery { IncludeInactive = includeInactive }, HttpContext.RequestAborted);

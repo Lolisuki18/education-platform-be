@@ -18,11 +18,15 @@ if (args.Contains("--healthcheck"))
 
 var builder = WebApplication.CreateBuilder(args);
 
+// A gateway that takes no money is for load tests only: never let it reach real students
+if (builder.Environment.IsProduction() && builder.Configuration.GetValue("PayOS:UseFakeGateway", false))
+    throw new InvalidOperationException("PayOS:UseFakeGateway must not be enabled in Production.");
+
 // The server software and version are nobody's business
 builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 
 // 1. Core Configuration
-AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+// Dates are UTC moments (see UtcDateTimeConverter), so Npgsql's strict timestamp handling is used
 
 builder.Host.UseSerilog((context, services, configuration) =>
 {
@@ -45,7 +49,7 @@ builder.Host.UseSerilog((context, services, configuration) =>
 });
 
 // 2. Web API Services
-builder.Services.AddControllers(options => options.AddCommonProblemResponses());
+builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ValidationExceptionHandler>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -75,7 +79,6 @@ builder.Services.AddApplication();
 builder.Services.AddOptions<Application.Options.NotificationOptions>()
     .Bind(builder.Configuration.GetSection(Application.Options.NotificationOptions.SectionName));
 builder.Services.AddScoped<Domain.Common.Interfaces.INotificationService, API.Services.HubNotificationService>();
-builder.Services.AddAutoMapper(cfg => cfg.AddMaps(typeof(API.Helpers.MappingProfile).Assembly));
 
 // "ready" checks decide whether the instance can serve traffic; liveness (/healthz) deliberately checks nothing
 builder.Services.AddHealthChecks()
@@ -84,7 +87,17 @@ builder.Services.AddHealthChecks()
 // 5. JWT Authentication, API versioning & Swagger, SignalR, telemetry
 builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.AddApiVersioningAndSwagger();
-builder.Services.AddSignalR();
+var signalR = builder.Services.AddSignalR();
+var redisConnectionString = builder.Configuration["Redis:ConnectionString"];
+if (!string.IsNullOrWhiteSpace(redisConnectionString))
+{
+    // Several instances: a notification sent from one reaches the users connected to the others
+    signalR.AddStackExchangeRedis(redisConnectionString, options =>
+    {
+        options.Configuration.ChannelPrefix = StackExchange.Redis.RedisChannel.Literal("education-platform");
+        options.Configuration.AbortOnConnectFail = false;
+    });
+}
 builder.Services.AddObservability(builder.Configuration);
 
 // BUILD THE APP
@@ -135,6 +148,7 @@ if (app.Configuration.GetValue("Swagger:Enabled", app.Environment.IsDevelopment(
     app.UseSwaggerUI(c =>
     {
         c.SwaggerEndpoint("/swagger/v1/swagger.json", "Education Platform API v1");
+        c.SwaggerEndpoint("/swagger/v2/swagger.json", "Education Platform API v2");
         c.RoutePrefix = string.Empty; // Set Swagger as the root page
     });
 }

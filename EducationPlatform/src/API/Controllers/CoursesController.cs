@@ -27,6 +27,7 @@ namespace API.Controllers
 {
     [ApiController]
     [ApiVersion("1.0")]
+    [ApiVersion("2.0")]
     [Route("api/courses")]
     [Route("api/v{version:apiVersion}/courses")]
     public class CoursesController : ControllerBase
@@ -34,20 +35,17 @@ namespace API.Controllers
         private readonly IStorageService storageService;
         private readonly IHubContext<CourseHub> courseHub;
         private readonly IMediator mediator;
-        private readonly AutoMapper.IMapper mapper;
         private readonly ICurrentUser currentUser;
 
         public CoursesController(
             IStorageService storageService,
             IHubContext<CourseHub> courseHub,
             IMediator mediator,
-            AutoMapper.IMapper mapper,
             ICurrentUser currentUser)
         {
             this.storageService = storageService;
             this.courseHub = courseHub;
             this.mediator = mediator;
-            this.mapper = mapper;
             this.currentUser = currentUser;
         }
 
@@ -263,7 +261,7 @@ namespace API.Controllers
         [HttpPost("review")]
         public async Task<ActionResult<ApiResponse<ReviewCourseResponseDto>>> ReviewCourse([FromBody] ReviewCourseRequestDto request)
         {
-            var command = mapper.Map<Application.Features.Courses.ReviewCourse.ReviewCourseCommand>(request);
+            var command = API.Helpers.RequestMapper.ToCommand(request);
             await mediator.Send(command);
 
             await courseHub.Clients.All.SendAsync("CourseReviewed", request.CourseID);

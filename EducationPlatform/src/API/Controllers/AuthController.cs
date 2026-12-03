@@ -23,6 +23,7 @@ namespace API.Controllers
 {
     [ApiController]
     [ApiVersion("1.0")]
+    [ApiVersion("2.0")]
     [Route("api/auth")]
     [Route("api/v{version:apiVersion}/auth")]
     public class AuthController : ControllerBase
