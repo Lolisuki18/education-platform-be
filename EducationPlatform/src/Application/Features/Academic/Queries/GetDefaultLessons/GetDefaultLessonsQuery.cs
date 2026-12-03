@@ -3,7 +3,7 @@ using MediatR;
 using Domain.Common.Interfaces;
 using Application.Exceptions;
 using Domain.AcademicManagement.Aggregate;
-using AutoMapper;
+using Application.Mapping;
 
 namespace Application.Features.Academic.Queries.GetDefaultLessons
 {

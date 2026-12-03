@@ -1,4 +1,4 @@
-using AutoMapper;
+using Application.Mapping;
 
 using Application.Interface;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,7 +10,7 @@ namespace Application
     {
         public static IServiceCollection AddApplication(this IServiceCollection services)
         {
-            services.AddAutoMapper(cfg => cfg.AddMaps(typeof(ApplicationDI).Assembly));
+            services.AddSingleton<IMapper, GeneratedMapper>();
 
             // Register MediatR
             services.AddMediatR(cfg =>
