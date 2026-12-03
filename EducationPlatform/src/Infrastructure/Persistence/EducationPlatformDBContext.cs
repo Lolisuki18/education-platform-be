@@ -53,6 +53,7 @@ namespace Infrastructure.Persistence
         // ====================
         public DbSet<Coupon> Coupons => Set<Coupon>();
         public DbSet<Order> Orders => Set<Order>();
+        public DbSet<DuplicatePayment> DuplicatePayments => Set<DuplicatePayment>();
         public DbSet<Penalty> Penalties => Set<Penalty>();
 
         // ====================
@@ -70,6 +71,20 @@ namespace Infrastructure.Persistence
         // ====================
         public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
         public DbSet<Notification> Notifications => Set<Notification>();
+
+        // ====================
+        // Infrastructure
+        // ====================
+        public DbSet<Infrastructure.Persistence.Outbox.OutboxEmail> OutboxEmails => Set<Infrastructure.Persistence.Outbox.OutboxEmail>();
+
+        protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+        {
+            base.ConfigureConventions(configurationBuilder);
+
+            // Dates are always UTC moments, whatever the time zone of the server
+            configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+            configurationBuilder.Properties<DateTime?>().HaveConversion<NullableUtcDateTimeConverter>();
+        }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

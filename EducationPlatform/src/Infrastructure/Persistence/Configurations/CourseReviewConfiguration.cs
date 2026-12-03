@@ -38,6 +38,12 @@ namespace Infrastructure.Persistence.Configurations
                   .HasForeignKey(r => r.StudentID)
                   .OnDelete(DeleteBehavior.Restrict);
 
+            // Serves the review list of a course, newest first (both the numbered and the cursor version)
+            entity.HasIndex(r => new { r.CourseID, r.CreatedAt, r.Id })
+                  .IsDescending(false, true, true)
+                  .HasFilter("\"DeleteAt\" IS NULL")
+                  .HasDatabaseName("IX_CourseReviews_CourseID_CreatedAt_Id");
+
             // A student reviews a course once; the handler checks it, this makes it hold under concurrency
             entity.HasIndex(r => new { r.StudentID, r.CourseID })
                   .IsUnique();
