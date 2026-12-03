@@ -5,7 +5,7 @@ using Application.Features.Statistics.Queries.GetSummaryStatistic;
 using Application.Features.Statistics.Queries.GetSummaryStatistics;
 using Application.Interface;
 using Application.Results;
-using AutoMapper;
+using Application.Mapping;
 using Domain.AcademicManagement.Aggregate;
 using FluentAssertions;
 using MediatR;
@@ -23,7 +23,6 @@ namespace UnitTests.Application.Features.Statistics.Queries.GetSummaryStatistics
 {
     public class GetSummaryStatisticsQueryHandlerTests
     {
-        private readonly IMapper _mapper;
         private readonly Mock<IApplicationDBContext> _mockContext;
         private readonly Mock<IMediator> _mockMediator;
         private readonly GetSummaryStatisticsQueryHandler _handler;
@@ -36,18 +35,11 @@ namespace UnitTests.Application.Features.Statistics.Queries.GetSummaryStatistics
                 .Setup(f => f.CreateLogger(It.IsAny<string>()))
                 .Returns(mockLogger.Object);
 
-            var mapperConfig = new MapperConfiguration(cfg =>
-            {
-                cfg.AddMaps(typeof(ApplicationDI).Assembly);
-            }, mockLoggerFactory.Object);
-            _mapper = mapperConfig.CreateMapper();
-
             _mockContext = new Mock<IApplicationDBContext>();
             _mockMediator = new Mock<IMediator>();
 
             _handler = new GetSummaryStatisticsQueryHandler(
                 _mockContext.Object,
-                _mapper,
                 _mockMediator.Object);
         }
 

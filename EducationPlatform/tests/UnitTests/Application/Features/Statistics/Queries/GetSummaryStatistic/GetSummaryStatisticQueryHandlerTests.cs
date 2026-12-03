@@ -281,7 +281,7 @@ namespace UnitTests.Application.Features.Statistics.Queries.GetSummaryStatistic
             SetPrivateProperty(order, nameof(Order.PaidAt), paidAt);
             if (paidAt.HasValue)
             {
-                SetPrivateProperty(order, nameof(Order.Status), OrderStatus.Pending);
+                SetPrivateProperty(order, nameof(Order.Status), OrderStatus.Paid);
             }
             return order;
         }

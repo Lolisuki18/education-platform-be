@@ -2,7 +2,7 @@ using Application.Exceptions;
 using Application.Features.StudentReview.Command;
 using Application.Interface;
 using Application.Results;
-using AutoMapper;
+using Application.Mapping;
 using Domain.CourseManagement.Aggregate;
 using Domain.CourseManagement.Entity;
 using Domain.Common.Interfaces;
