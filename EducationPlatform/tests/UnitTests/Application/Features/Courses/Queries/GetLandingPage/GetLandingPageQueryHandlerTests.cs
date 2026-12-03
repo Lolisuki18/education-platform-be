@@ -4,10 +4,12 @@ using Application.Features.Academic.Queries.GetSubjects;
 using Application.Features.Courses.Queries.GetLandingPage;
 using Application.Interface;
 using Application.Results;
-using AutoMapper;
+using Application.Mapping;
 using Domain.AcademicManagement.Aggregate;
 using Domain.AcademicManagement.Entity;
 using Domain.CourseManagement.Aggregate;
+using Domain.IdentityManagement.Aggregate;
+using Domain.IdentityManagement.Enum;
 using Domain.CourseManagement.Enum;
 using FluentAssertions;
 using Infrastructure.Persistence;
@@ -27,7 +29,6 @@ namespace UnitTests.Application.Features.Courses.Queries.GetLandingPage
 {
     public class GetLandingPageQueryHandlerTests
     {
-        private readonly IMapper _mapper;
         private readonly Mock<IApplicationDBContext> _mockContext;
         private readonly GetLandingPageQueryHandler _handler;
 
@@ -39,15 +40,8 @@ namespace UnitTests.Application.Features.Courses.Queries.GetLandingPage
                 .Setup(f => f.CreateLogger(It.IsAny<string>()))
                 .Returns(mockLogger.Object);
 
-            // Thiết lập cấu hình Mapper thật từ Assembly của Application để dùng ProjectTo
-            var mapperConfig = new MapperConfiguration(cfg =>
-            {
-                cfg.AddMaps(typeof(ApplicationDI).Assembly);
-            }, mockLoggerFactory.Object);
-            _mapper = mapperConfig.CreateMapper();
-
             _mockContext = new Mock<IApplicationDBContext>();
-            _handler = new GetLandingPageQueryHandler(_mockContext.Object, _mapper);
+            _handler = new GetLandingPageQueryHandler(_mockContext.Object);
         }
 
         [Fact]
@@ -60,6 +54,9 @@ namespace UnitTests.Application.Features.Courses.Queries.GetLandingPage
             var course1 = CreateCourseInstance(Guid.NewGuid(), Guid.NewGuid(), CourseStatus.Published);
             SetPrivateProperty(course1, nameof(Course.Grade), grade);
             SetPrivateProperty(course1, nameof(Course.Subject), subject);
+            // The query projects the teacher, which the database would join in; this in-memory list needs it set
+            SetPrivateProperty(course1, nameof(Course.Teacher),
+                new User(Guid.NewGuid(), "teacher@example.com", "Secret123", "0901111111", "Teacher", null, Role.Teacher, DateTime.UtcNow, true));
 
             // Khóa học nháp - không được xuất hiện trên landing page
             var draftCourse = CreateCourseInstance(Guid.NewGuid(), Guid.NewGuid(), CourseStatus.InReview);
@@ -123,7 +120,7 @@ namespace UnitTests.Application.Features.Courses.Queries.GetLandingPage
             db.Courses.AddRange(courseMatch, courseNoMatch);
             await db.SaveChangesAsync();
 
-            return (db, new GetLandingPageQueryHandler(db, _mapper), courseMatch, courseNoMatch);
+            return (db, new GetLandingPageQueryHandler(db), courseMatch, courseNoMatch);
         }
 
         [Fact]

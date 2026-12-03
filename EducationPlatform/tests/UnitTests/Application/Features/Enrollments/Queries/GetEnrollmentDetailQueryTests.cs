@@ -2,7 +2,7 @@ using Application.Exceptions;
 using Application.Features.Enrollments.Queries.GetEnrollmentDetail;
 using Application.Interface;
 using Application.Results;
-using AutoMapper;
+using Application.Mapping;
 using Domain.Common.Interfaces;
 using Domain.EnrollmentManagement.Aggregate;
 using FluentAssertions;

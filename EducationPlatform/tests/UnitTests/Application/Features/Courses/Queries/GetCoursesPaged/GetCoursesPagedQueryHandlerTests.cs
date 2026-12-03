@@ -1,7 +1,7 @@
 using Application;
 using Application.Features.Courses.Queries.GetCoursesPaged;
 using Application.Interface;
-using AutoMapper;
+using Application.Mapping;
 using Domain.AcademicManagement.Aggregate;
 using Domain.CourseManagement.Aggregate;
 using Domain.CourseManagement.Enum;
@@ -31,8 +31,7 @@ namespace UnitTests.Application.Features.Courses.Queries.GetCoursesPaged
             _db = new EducationPlatformDBContext(
                 new DbContextOptionsBuilder<EducationPlatformDBContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 
-            var mapper = new MapperConfiguration(cfg => cfg.AddMaps(typeof(ApplicationDI).Assembly), NullLoggerFactory.Instance).CreateMapper();
-            _handler = new GetCoursesPagedQueryHandler(_db, mapper, _currentUser.Object);
+            _handler = new GetCoursesPagedQueryHandler(_db, _currentUser.Object);
 
             _subject = new Subject(Guid.NewGuid(), "MATH10", "Math 10", _grade.GradeID);
             _teacherA = new User(Guid.NewGuid(), "a@example.com", "Secret123", "0901111111", "Teacher A", null, Role.Teacher, DateTime.UtcNow, true);
