@@ -178,7 +178,7 @@ namespace UnitTests.DomainTests.OrderManagement
 
             order.StudentPaid(paidAt);
 
-            order.Status.Should().Be(OrderStatus.Pending);
+            order.Status.Should().Be(OrderStatus.Paid);
             order.PaidAt.Should().Be(paidAt);
 
             // Verify Domain Event was added
