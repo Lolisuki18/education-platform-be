@@ -33,7 +33,7 @@ namespace UnitTests.Api
         [Fact]
         public void AStatus_IsWrittenAsText_AndReadFromTextOrANumber()
         {
-            JsonSerializer.Serialize(OrderStatus.Pending).Should().Be("\"Pending\"");
+            JsonSerializer.Serialize(OrderStatus.Paid).Should().Be("\"Pending\"", "API v1 clients know the paid state by its historical name");
             JsonSerializer.Deserialize<OrderStatus>("\"Cancelled\"").Should().Be(OrderStatus.Cancelled);
             JsonSerializer.Deserialize<OrderStatus>("3").Should().Be(OrderStatus.Cancelled);
         }

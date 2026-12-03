@@ -2,7 +2,7 @@ using Application.Exceptions;
 using Application.Features.Academic.Queries.GetDefaultLessons;
 using Application.Features.Complaints.Queries.GetComplaintDetail;
 using Application.Results;
-using AutoMapper;
+using Application.Mapping;
 using Domain.AcademicManagement.Aggregate;
 using Domain.AcademicManagement.Entity;
 using Domain.Common.Interfaces;

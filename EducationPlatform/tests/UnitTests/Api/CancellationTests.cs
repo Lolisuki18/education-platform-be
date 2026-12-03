@@ -2,7 +2,7 @@ using API.ExceptionHandlers;
 using Application.Features.Users.Queries;
 using Application.Interface;
 using Application.Results;
-using AutoMapper;
+using Application.Mapping;
 using Domain.Common.Interfaces;
 using Domain.IdentityManagement.Aggregate;
 using Domain.IdentityManagement.Enum;
