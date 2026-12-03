@@ -1,6 +1,6 @@
 using Application.Results;
 using Application.Exceptions;
-using AutoMapper;
+using Application.Mapping;
 using Domain.CourseManagement.Enum;
 using Domain.IdentityManagement.Enum;
 using Domain.Common.Interfaces;

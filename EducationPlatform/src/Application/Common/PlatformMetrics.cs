@@ -54,5 +54,9 @@ namespace Application.Common
         /// <summary>E-mails handed to SMTP, tagged <c>result</c> = sent | failed (failed = gave up after the retries).</summary>
         public static readonly Counter<long> EmailsSent =
             Meter.CreateCounter<long>("education.emails", description: "E-mails processed by the background sender");
+
+        /// <summary>Redis could not be reached and the instance used its own memory instead, tagged <c>component</c> = rate_limit | login_lockout | status_cache.</summary>
+        public static readonly Counter<long> RedisFallbacks =
+            Meter.CreateCounter<long>("education.redis.fallbacks", description: "Operations that fell back to in-memory state because Redis failed");
     }
 }
