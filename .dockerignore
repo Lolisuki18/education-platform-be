@@ -12,3 +12,10 @@
 **/node_modules
 Dockerfile
 .dockerignore
+
+# Local settings hold real secrets and override the container configuration: never bake them into an image
+**/appsettings.json
+**/appsettings.Development.json
+**/appsettings.Production.json
+**/appsettings.Local.json
+**/.env

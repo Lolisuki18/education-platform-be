@@ -80,3 +80,5 @@ sha256-*
 **/sha256-*
 # Local secrets for docker compose
 .env
+
+.env.prod
