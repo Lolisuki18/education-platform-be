@@ -186,7 +186,7 @@ namespace FunctionalTests
             await ExecuteDbContextAsync(async db =>
             {
                 var order = await db.Set<Order>().FirstOrDefaultAsync(o => o.StudentID == studentId && o.CourseID == courseId);
-                order!.Status.Should().Be(OrderStatus.Pending);
+                order!.Status.Should().Be(OrderStatus.Paid);
 
                 var enrollment = await db.Set<Enrollment>().FirstOrDefaultAsync(e => e.StudentID == studentId && e.CourseID == courseId);
                 enrollment.Should().NotBeNull();

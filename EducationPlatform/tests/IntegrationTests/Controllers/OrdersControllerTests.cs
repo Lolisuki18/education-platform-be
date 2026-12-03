@@ -92,7 +92,7 @@ namespace IntegrationTests.Controllers
             await ExecuteDbContextAsync(async db =>
             {
                 var updatedOrder = await db.Set<Order>().FindAsync(dbOrder.OrderID);
-                updatedOrder!.Status.Should().Be(OrderStatus.Pending);
+                updatedOrder!.Status.Should().Be(OrderStatus.Paid);
 
                 var updatedCoupon = await db.Set<Coupon>().FindAsync(coupon.CouponID);
                 updatedCoupon!.IsUsed.Should().BeTrue();
@@ -258,7 +258,7 @@ namespace IntegrationTests.Controllers
             second.StatusCode.Should().Be(HttpStatusCode.OK);
 
             var after = await ExecuteDbContextAsync(db => db.Set<Order>().FirstAsync(o => o.OrderID == order.OrderID));
-            after.Status.Should().Be(OrderStatus.Pending);
+            after.Status.Should().Be(OrderStatus.Paid);
 
             var enrollments = await ExecuteDbContextAsync(db => db.Set<Domain.EnrollmentManagement.Aggregate.Enrollment>()
                 .Where(e => e.CourseID == course.CourseID).ToListAsync());
@@ -342,7 +342,7 @@ namespace IntegrationTests.Controllers
             result.Data.CheckoutUrl.Should().Contain("payment=success");
 
             var order = await ExecuteDbContextAsync(db => db.Set<Order>().FirstAsync(o => o.CourseID == course.CourseID));
-            order.Status.Should().Be(OrderStatus.Pending);
+            order.Status.Should().Be(OrderStatus.Paid);
 
             var enrolled = await ExecuteDbContextAsync(db => db.Set<Domain.EnrollmentManagement.Aggregate.Enrollment>()
                 .AnyAsync(e => e.CourseID == course.CourseID));
