@@ -46,7 +46,8 @@ namespace API.Controllers
             var token = await mediator.Send(new LoginCommand
             {
                 Email = request.Email,
-                Password = request.Password
+                Password = request.Password,
+                ClientIp = HttpContext.Connection.RemoteIpAddress?.ToString()
             });
 
             return Ok(ApiResponse<LoginResponseDto>.Success(new LoginResponseDto

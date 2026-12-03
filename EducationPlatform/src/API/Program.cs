@@ -62,11 +62,8 @@ builder.Services.AddForwardedHeadersSupport(builder.Configuration);
 builder.Services.AddApiRateLimiting(builder.Configuration);
 builder.Services.AddResponseOptimizations(builder.Configuration);
 
-builder.Services.AddHttpClient("PayOSClient")
-    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
-    {
-        SslProtocols = System.Security.Authentication.SslProtocols.Tls12
-    });
+// No SslProtocols override: the operating system picks the best protocol (TLS 1.3 where available, never an obsolete one)
+builder.Services.AddHttpClient("PayOSClient");
 
 // 3. CORS (Flutter Web / Swagger UI)
 builder.Services.AddFrontendCors(builder.Configuration, builder.Environment);
@@ -94,6 +91,18 @@ builder.Services.AddObservability(builder.Configuration);
 var app = builder.Build();
 
 var logger = app.Services.GetRequiredService<ILogger<Program>>();
+
+// Without a trusted proxy the app sees the proxy's address for every visitor: all anonymous clients then share
+// one rate-limit bucket (e.g. 10 logins per minute for the whole platform).
+if (app.Environment.IsProduction()
+    && !app.Configuration.GetValue("ForwardedHeaders:TrustAll", false)
+    && (app.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? Array.Empty<string>()).Length == 0
+    && (app.Configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? Array.Empty<string>()).Length == 0)
+{
+    logger.LogWarning(
+        "No trusted proxy is configured (ForwardedHeaders:KnownProxies / KnownNetworks / TrustAll). " +
+        "Behind a reverse proxy or load balancer every client will share the proxy's IP address and one rate-limit bucket.");
+}
 
 // 6. DB Migration & Seeding.
 // Run `dotnet API.dll --migrate` as a one-off job (init container / release step) and set
