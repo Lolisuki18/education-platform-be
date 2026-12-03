@@ -97,6 +97,41 @@ namespace UnitTests.Application.Features.Orders.EventHandlers
 
             _mockEnrollmentRepository.Verify(r => r.Add(It.IsAny<Enrollment>()), Times.Never);
             _afterCommitActions.Should().BeEmpty();
+
+            // The student paid for nothing: it has to be visible so somebody refunds it
+            _mockLogger.Verify(l => l.Log(
+                LogLevel.Warning,
+                It.IsAny<EventId>(),
+                It.Is<It.IsAnyType>((state, _) => state.ToString()!.Contains("Duplicate payment")),
+                null,
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task Handle_ShouldHtmlEncodeNamesInTheConfirmationEmail()
+        {
+            var student = new User(Guid.NewGuid(), "student@example.com", "password123", "0123456789", "<b>Eve</b>", null, Role.Student, DateTime.UtcNow, true);
+            var course = new Course(Guid.NewGuid(), "<a href=\"http://evil.test\">Free money</a>", "Description", 100m, "thumb.png", "algebra", "pre", "outcomes",
+                Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow);
+            var order = new Order(Guid.NewGuid(), Commission.Create(0.15m, 100m), student.UserID, course.CourseID, null);
+
+            _mockUserRepository.Setup(r => r.GetByIdAsync(student.UserID, It.IsAny<CancellationToken>())).ReturnsAsync(student);
+            _mockCourseRepository.Setup(r => r.GetByIdAsync(course.CourseID, It.IsAny<CancellationToken>())).ReturnsAsync(course);
+            _mockOrderRepository.Setup(r => r.GetByIdAsync(order.OrderID, It.IsAny<CancellationToken>())).ReturnsAsync(order);
+
+            string? sentBody = null;
+            _mockEmailService
+                .Setup(e => e.SendEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
+                .Callback<string, string, string>((_, _, body) => sentBody = body)
+                .Returns(Task.CompletedTask);
+
+            await _handler.Handle(new OrderPaidEvent(order.OrderID, student.UserID, course.CourseID, DateTime.UtcNow), CancellationToken.None);
+            foreach (var action in _afterCommitActions)
+                await action();
+
+            sentBody.Should().NotBeNull();
+            sentBody.Should().NotContain("<b>Eve</b>").And.NotContain("<a href=\"http://evil.test\">");
+            sentBody.Should().Contain("&lt;b&gt;Eve&lt;/b&gt;");
         }
 
         [Fact]

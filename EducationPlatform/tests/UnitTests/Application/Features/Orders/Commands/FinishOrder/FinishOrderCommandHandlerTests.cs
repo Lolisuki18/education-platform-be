@@ -131,11 +131,55 @@ namespace UnitTests.Application.Features.Orders.Commands.FinishOrder
             var order = new Order(Guid.NewGuid(), Commission.Create(0.15m, 100m), Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow);
             order.Cancel();
             _mockOrderRepository.Setup(r => r.GetOrderByOrderCode(order.OrderCode)).ReturnsAsync(order);
+            _mockOrderRepository.Setup(r => r.GetCouponsByIds(It.IsAny<System.Collections.Generic.IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new System.Collections.Generic.List<Coupon>());
             _mockMapper.Setup(m => m.Map<OrderDTO>(order)).Returns(new OrderDTO { OrderID = order.OrderID });
 
             await _handler.Handle(new FinishOrderCommand { OrderCode = order.OrderCode, PaidAmount = 100 }, CancellationToken.None);
 
             order.Status.Should().Be(OrderStatus.Pending);
+        }
+
+        [Fact]
+        public async Task Handle_CancelledOrderPaidLate_ShouldTakeItsCouponsAgain()
+        {
+            var coupon = new Coupon(Guid.NewGuid(), "SALE10", "ten off", 10m, DateTime.UtcNow.AddDays(-1), DateTime.UtcNow.AddDays(1), 1);
+            coupon.MarkAsUsed();
+
+            var order = new Order(Guid.NewGuid(), Commission.Create(0.15m, 90m), Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow, new[] { coupon.CouponID });
+            order.Cancel();
+            coupon.Release();
+            coupon.CurrentUsage.Should().Be(0);
+
+            _mockOrderRepository.Setup(r => r.GetOrderByOrderCode(order.OrderCode)).ReturnsAsync(order);
+            _mockOrderRepository.Setup(r => r.GetCouponsByIds(It.IsAny<System.Collections.Generic.IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new System.Collections.Generic.List<Coupon> { coupon });
+            _mockMapper.Setup(m => m.Map<OrderDTO>(order)).Returns(new OrderDTO { OrderID = order.OrderID });
+
+            await _handler.Handle(new FinishOrderCommand { OrderCode = order.OrderCode, PaidAmount = 90 }, CancellationToken.None);
+
+            order.Status.Should().Be(OrderStatus.Pending);
+            coupon.CurrentUsage.Should().Be(1);
+        }
+
+        [Fact]
+        public async Task Handle_CancelledOrderPaidLate_WhenCouponIsGone_ShouldStillActivateTheOrder()
+        {
+            var coupon = new Coupon(Guid.NewGuid(), "SALE10", "ten off", 10m, DateTime.UtcNow.AddDays(-1), DateTime.UtcNow.AddDays(1), 1);
+
+            var order = new Order(Guid.NewGuid(), Commission.Create(0.15m, 90m), Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow, new[] { coupon.CouponID });
+            order.Cancel();
+            coupon.MarkAsUsed(); // another student took the freed use
+
+            _mockOrderRepository.Setup(r => r.GetOrderByOrderCode(order.OrderCode)).ReturnsAsync(order);
+            _mockOrderRepository.Setup(r => r.GetCouponsByIds(It.IsAny<System.Collections.Generic.IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new System.Collections.Generic.List<Coupon> { coupon });
+            _mockMapper.Setup(m => m.Map<OrderDTO>(order)).Returns(new OrderDTO { OrderID = order.OrderID });
+
+            await _handler.Handle(new FinishOrderCommand { OrderCode = order.OrderCode, PaidAmount = 90 }, CancellationToken.None);
+
+            order.Status.Should().Be(OrderStatus.Pending);
+            coupon.CurrentUsage.Should().Be(1);
         }
     }
 }

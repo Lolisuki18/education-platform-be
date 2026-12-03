@@ -339,6 +339,51 @@ namespace UnitTests.Application.Features.Orders.Commands.CreateOrder
             _mockOrderRepository.Verify(r => r.Add(It.IsAny<Order>()), Times.Once);
         }
 
+        [Fact]
+        public async Task Handle_DbUpdateFails_WhenAnotherAwaitingOrderExists_ShouldThrowConflict()
+        {
+            var studentId = Guid.NewGuid();
+            var courseId = Guid.NewGuid();
+            _mockCurrentUser.Setup(u => u.Id).Returns(studentId);
+            _mockCourseRepository.Setup(r => r.GetByIdAsync(courseId)).ReturnsAsync(CreateCourseInstance(courseId, 100m));
+
+            var other = new Order(Guid.NewGuid(), Commission.Create(0.15m, 100m), studentId, courseId, DateTime.UtcNow);
+            _mockOrderRepository.SetupSequence(r => r.GetAwaitingPaymentOrder(studentId, courseId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync((Order?)null)
+                .ReturnsAsync(other);
+            _mockUnitOfWork.Setup(u => u.CommitAsync(It.IsAny<string?>())).ThrowsAsync(new Microsoft.EntityFrameworkCore.DbUpdateException("duplicate"));
+
+            Func<Task> act = () => _handler.Handle(new CreateOrderCommand { CourseID = courseId }, CancellationToken.None);
+
+            await act.Should().ThrowAsync<ConflictException>();
+        }
+
+        [Fact]
+        public async Task Handle_DbUpdateFails_WithoutAnotherAwaitingOrder_ShouldNotBeReportedAsAConflict()
+        {
+            var studentId = Guid.NewGuid();
+            var courseId = Guid.NewGuid();
+            _mockCurrentUser.Setup(u => u.Id).Returns(studentId);
+            _mockCourseRepository.Setup(r => r.GetByIdAsync(courseId)).ReturnsAsync(CreateCourseInstance(courseId, 100m));
+            _mockOrderRepository.Setup(r => r.GetAwaitingPaymentOrder(studentId, courseId, It.IsAny<CancellationToken>())).ReturnsAsync((Order?)null);
+            _mockUnitOfWork.Setup(u => u.CommitAsync(It.IsAny<string?>())).ThrowsAsync(new Microsoft.EntityFrameworkCore.DbUpdateException("connection lost"));
+
+            Func<Task> act = () => _handler.Handle(new CreateOrderCommand { CourseID = courseId }, CancellationToken.None);
+
+            await act.Should().ThrowAsync<Microsoft.EntityFrameworkCore.DbUpdateException>();
+        }
+
+        [Fact]
+        public void Validator_ShouldRefuseMoreCouponsThanTheLimit()
+        {
+            var validator = new CreateOrderCommandValidator();
+            var tooMany = Enumerable.Range(0, CreateOrderCommandValidator.MaxCouponsPerOrder + 1).Select(_ => Guid.NewGuid()).ToList();
+            var allowed = tooMany.Take(CreateOrderCommandValidator.MaxCouponsPerOrder).ToList();
+
+            validator.Validate(new CreateOrderCommand { CourseID = Guid.NewGuid(), CouponIds = tooMany }).IsValid.Should().BeFalse();
+            validator.Validate(new CreateOrderCommand { CourseID = Guid.NewGuid(), CouponIds = allowed }).IsValid.Should().BeTrue();
+        }
+
         private Course CreateCourseInstance(Guid courseId, decimal priceAmount, CourseStatus status = CourseStatus.Published)
         {
             var course = new Course(

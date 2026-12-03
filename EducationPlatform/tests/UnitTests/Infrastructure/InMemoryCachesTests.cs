@@ -31,6 +31,16 @@ namespace UnitTests.InfrastructureTests
         }
 
         [Fact]
+        public void CustomLimit_ShouldLockOutOnlyOnceThatManyFailuresAreReached()
+        {
+            for (var i = 0; i < 9; i++)
+                _tracker.RegisterFailure("a@b.c");
+
+            _tracker.IsLockedOut("a@b.c", 10).Should().BeFalse();
+            _tracker.IsLockedOut("a@b.c", 9).Should().BeTrue();
+        }
+
+        [Fact]
         public void Keys_ShouldIgnoreCaseAndWhitespace()
         {
             for (var i = 0; i < MemoryLoginAttemptTracker.MaxFailures; i++)

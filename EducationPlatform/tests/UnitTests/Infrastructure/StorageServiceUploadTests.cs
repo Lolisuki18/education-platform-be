@@ -40,6 +40,72 @@ namespace UnitTests.InfrastructureTests
 
         private static MemoryStream Bytes(int length) => new(new byte[length]);
 
+        /// <summary>A stream whose length is unknown up front, like a request body that is read as it arrives.</summary>
+        private sealed class UnknownLengthStream : MemoryStream
+        {
+            public UnknownLengthStream(int length) : base(new byte[length]) { }
+            public override bool CanSeek => false;
+        }
+
+        [Fact]
+        public async Task ChunkOfUnknownLength_ThatIsTooLarge_ShouldBeRejectedAndNotKept()
+        {
+            var service = CreateService(new UploadOptions { MaxChunkBytes = 100 });
+            var uploadId = Guid.NewGuid().ToString();
+
+            Func<Task> act = () => service.SaveChunkAsync(new UnknownLengthStream(500), uploadId, 0, _teacher, CancellationToken.None);
+
+            await act.Should().ThrowAsync<BadRequestException>();
+            File.Exists(Path.Combine(_root, "temp", uploadId, "0")).Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task ChunkOfUnknownLength_BeyondTheTotalLimit_ShouldBeRejected()
+        {
+            var service = CreateService(new UploadOptions { MaxChunkBytes = 100, MaxTotalBytesPerUpload = 150 });
+            var uploadId = Guid.NewGuid().ToString();
+            await service.SaveChunkAsync(Bytes(100), uploadId, 0, _teacher, CancellationToken.None);
+
+            Func<Task> act = () => service.SaveChunkAsync(new UnknownLengthStream(100), uploadId, 1, _teacher, CancellationToken.None);
+
+            await act.Should().ThrowAsync<BadRequestException>();
+        }
+
+        [Fact]
+        public async Task AUserWithTooManyOpenUploads_CannotStartAnother()
+        {
+            var service = CreateService(new UploadOptions { MaxOpenUploadsPerUser = 2 });
+            await service.SaveChunkAsync(Bytes(1), Guid.NewGuid().ToString(), 0, _teacher, CancellationToken.None);
+            await service.SaveChunkAsync(Bytes(1), Guid.NewGuid().ToString(), 0, _teacher, CancellationToken.None);
+
+            Func<Task> act = () => service.SaveChunkAsync(Bytes(1), Guid.NewGuid().ToString(), 0, _teacher, CancellationToken.None);
+
+            await act.Should().ThrowAsync<TooManyRequestsException>();
+        }
+
+        [Fact]
+        public async Task OpenUploadsOfOtherUsers_DoNotCountAgainstYou()
+        {
+            var service = CreateService(new UploadOptions { MaxOpenUploadsPerUser = 1 });
+            await service.SaveChunkAsync(Bytes(1), Guid.NewGuid().ToString(), 0, Guid.NewGuid(), CancellationToken.None);
+
+            Func<Task> act = () => service.SaveChunkAsync(Bytes(1), Guid.NewGuid().ToString(), 0, _teacher, CancellationToken.None);
+
+            await act.Should().NotThrowAsync();
+        }
+
+        [Fact]
+        public async Task ContinuingAnExistingUpload_IsNotBlockedByTheOpenUploadLimit()
+        {
+            var service = CreateService(new UploadOptions { MaxOpenUploadsPerUser = 1 });
+            var uploadId = Guid.NewGuid().ToString();
+            await service.SaveChunkAsync(Bytes(1), uploadId, 0, _teacher, CancellationToken.None);
+
+            Func<Task> act = () => service.SaveChunkAsync(Bytes(1), uploadId, 1, _teacher, CancellationToken.None);
+
+            await act.Should().NotThrowAsync();
+        }
+
         [Fact]
         public async Task OwnerCanSendChunksAndCompleteTheUpload()
         {
