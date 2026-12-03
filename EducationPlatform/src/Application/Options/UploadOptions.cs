@@ -12,6 +12,9 @@ namespace Application.Options
 
         public int MaxChunksPerUpload { get; set; } = 2000;
 
+        /// <summary>Uploads one user may have open (started, not completed) at the same time, so unfinished uploads cannot pile up on the disk.</summary>
+        public int MaxOpenUploadsPerUser { get; set; } = 5;
+
         /// <summary>Total size of all chunks of one upload, so a single upload cannot fill the disk.</summary>
         public long MaxTotalBytesPerUpload { get; set; } = 2L * 1024 * 1024 * 1024;
     }

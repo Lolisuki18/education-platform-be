@@ -7,6 +7,9 @@ namespace Application.Interface
     {
         bool IsLockedOut(string key);
 
+        /// <summary>Same as <see cref="IsLockedOut(string)"/> with a custom number of failures that triggers the lock.</summary>
+        bool IsLockedOut(string key, int maxFailures);
+
         void RegisterFailure(string key);
 
         void Reset(string key);

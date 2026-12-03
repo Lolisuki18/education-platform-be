@@ -1,3 +1,4 @@
+using Application.Common;
 using Domain.OrderManagement.Events;
 using MediatR;
 using Domain.Common.Interfaces;
@@ -40,6 +41,12 @@ namespace Application.Features.Orders.EventHandlers
             var enrollmentRepo = _unitOfWork.GetRepository<IEnrollmentRepository>();
             if (await enrollmentRepo.IsStudentEnrolled(notification.StudentID, notification.CourseID, cancellationToken))
             {
+                // Money was taken for a course the student already has (two payment links, or a late payment of a
+                // cancelled order). Nothing to enroll, but somebody has to refund it, so make it visible.
+                _logger.LogWarning(
+                    "Duplicate payment: order {OrderId} was paid by student {StudentId} who is already enrolled in course {CourseId}. A refund may be needed.",
+                    notification.OrderID, notification.StudentID, notification.CourseID);
+                PlatformMetrics.DuplicatePayments.Add(1);
                 return;
             }
 
@@ -63,7 +70,7 @@ namespace Application.Features.Orders.EventHandlers
                 if (student != null && course != null && order != null)
                 {
                     var frontendUrl = _payOSOptions.FrontendUrl.TrimEnd('/');
-                    string subject = "Payment Confirmation - " + course.Title;
+                    string subject = ("Payment Confirmation - " + course.Title).Replace('\r', ' ').Replace('\n', ' ');
                     string amountStr = (course.Price?.Amount ?? 0).ToString("N0") + " VND";
                     string body = BuildPaymentSuccessEmailBody(student.Name, course.Title, order.OrderCode.ToString(), amountStr, frontendUrl);
                     var studentEmail = student.Email;
@@ -80,6 +87,11 @@ namespace Application.Features.Orders.EventHandlers
 
         private static string BuildPaymentSuccessEmailBody(string studentName, string courseTitle, string orderCode, string amount, string frontendUrl)
         {
+            // Both come from users (a teacher chooses the title), so they must never reach the HTML as markup
+            studentName = System.Net.WebUtility.HtmlEncode(studentName);
+            courseTitle = System.Net.WebUtility.HtmlEncode(courseTitle);
+            frontendUrl = System.Net.WebUtility.HtmlEncode(frontendUrl);
+
             return $@"
             <!DOCTYPE html>
             <html>

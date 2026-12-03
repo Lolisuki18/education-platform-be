@@ -55,6 +55,17 @@ namespace Domain.IdentityManagement.ValueObject
             return BCrypt.Net.BCrypt.Verify(plainText, Hash);
         }
 
+        private static readonly string DummyHash = BCrypt.Net.BCrypt.HashPassword("timing-equaliser-1");
+
+        /// <summary>
+        /// Spends the same time as a real <see cref="Verify"/> and always fails. Used when the account does not exist,
+        /// so the response time does not reveal whether an e-mail address is registered.
+        /// </summary>
+        public static void BurnVerifyTime(string plainText)
+        {
+            BCrypt.Net.BCrypt.Verify(plainText, DummyHash);
+        }
+
         public override bool Equals(object? obj)
         {
             return obj is Password other && Hash == other.Hash;

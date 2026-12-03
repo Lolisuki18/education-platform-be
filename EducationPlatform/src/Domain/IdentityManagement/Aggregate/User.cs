@@ -93,12 +93,13 @@ namespace Domain.IdentityManagement.Aggregate
 
         #region Methods
         /// <summary>
-        /// Creates a new one-time code and returns it so it can be e-mailed. Only a hash is stored, so a
-        /// leaked database does not reveal codes that are still valid.
+        /// Creates a new one-time code and returns it so it can be e-mailed. Only a hash is stored, which keeps the
+        /// code out of plain sight; a six-digit code can still be recovered from its hash, so the protection that
+        /// matters is its short life and the limit on wrong guesses per account.
         /// </summary>
         public string GenerateEmailOtp(TimeSpan lifetime)
         {
-            var otp = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 999999).ToString();
+            var otp = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
 
             EmailOtp = HashOtp(otp);
             EmailOtpExpiresAt = DateTime.UtcNow.Add(lifetime);
@@ -178,7 +179,7 @@ namespace Domain.IdentityManagement.Aggregate
             if (!CanResetPassword)
                 throw new DomainException("This account cannot reset its password.");
 
-            var otp = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 999999).ToString();
+            var otp = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
 
             PasswordResetOtp = HashResetOtp(otp);
             PasswordResetOtpExpiresAt = DateTime.UtcNow.Add(lifetime);
@@ -255,7 +256,9 @@ namespace Domain.IdentityManagement.Aggregate
 
         public bool VerifyLogin(string plainPassword)
         {
-            return IsVerified && Password.Verify(plainPassword);
+            // Always check the password, so an unverified account answers as slowly as a verified one
+            var passwordMatches = Password.Verify(plainPassword);
+            return IsVerified && passwordMatches;
         }
 
         /// <summary>Starts a new session (one per device) and returns it.</summary>
