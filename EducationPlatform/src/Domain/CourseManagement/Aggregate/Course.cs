@@ -103,6 +103,20 @@ namespace Domain.CourseManagement.Aggregate
             AddDomainEvent(new Events.CourseCreatedEvent(CourseID, Title));
         }
 
+        /// <summary>The teacher asks for a rejected course to be reviewed again.</summary>
+        public void Resubmit(Guid teacherId)
+        {
+            if (teacherId != TeacherID)
+                throw new DomainException("Only the teacher of the course can submit it again");
+
+            if (Status != CourseStatus.Rejected)
+                throw new DomainException("Only a rejected course can be submitted again");
+
+            Status = CourseStatus.InReview;
+            RejectedAt = null;
+            AddDomainEvent(new Events.CourseResubmittedEvent(CourseID, Title));
+        }
+
         public void UpdateTitle(string title)
         {
             if (string.IsNullOrWhiteSpace(title))

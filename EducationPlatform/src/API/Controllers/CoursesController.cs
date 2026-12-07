@@ -249,6 +249,14 @@ namespace API.Controllers
             return Ok(ApiResponse<ReviewComplaintResponseDto>.Success(response));
         }
 
+        [Authorize(Roles = "Teacher")]
+        [HttpPost("{id:guid}/resubmit")]
+        public async Task<ActionResult<ApiResponse<string>>> ResubmitCourse([FromRoute] Guid id)
+        {
+            await mediator.Send(new Application.Features.Courses.ResubmitCourse.ResubmitCourseCommand { CourseID = id }, HttpContext.RequestAborted);
+            return Ok(ApiResponse<string>.Success("Course submitted for review again."));
+        }
+
         [Authorize(Roles = "Admin")]
         [HttpGet("review/{id:guid}")]
         public async Task<ActionResult<ApiResponse<ReviewCourseResponseDto>>> GetCourseForReview(Guid id)

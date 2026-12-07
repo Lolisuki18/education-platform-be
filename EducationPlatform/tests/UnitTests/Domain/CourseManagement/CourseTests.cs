@@ -376,6 +376,42 @@ namespace UnitTests.DomainTests.CourseManagement
             policy.PolicyRules.Should().BeEmpty();
         }
 
+        [Fact]
+        public void Course_Resubmit_ARejectedCourse_GoesBackToReview()
+        {
+            var course = CreateTestCourse();
+            course.ReviewCourse(new List<Guid> { Guid.NewGuid() }, null, "no", Guid.NewGuid());
+            course.ClearDomainEvents();
+
+            course.Resubmit(course.TeacherID);
+
+            course.Status.Should().Be(CourseStatus.InReview);
+            course.RejectedAt.Should().BeNull();
+            course.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<CourseResubmittedEvent>();
+        }
+
+        [Fact]
+        public void Course_Resubmit_ACourseThatIsNotRejected_IsRefused()
+        {
+            var course = CreateTestCourse();
+
+            Action act = () => course.Resubmit(course.TeacherID);
+
+            act.Should().Throw<DomainException>();
+        }
+
+        [Fact]
+        public void Course_Resubmit_BySomebodyElse_IsRefused()
+        {
+            var course = CreateTestCourse();
+            course.ReviewCourse(new List<Guid> { Guid.NewGuid() }, null, "no", Guid.NewGuid());
+
+            Action act = () => course.Resubmit(Guid.NewGuid());
+
+            act.Should().Throw<DomainException>();
+            course.Status.Should().Be(CourseStatus.Rejected);
+        }
+
         private Course CreateTestCourse()
         {
             return new Course(
