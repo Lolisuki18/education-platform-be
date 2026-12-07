@@ -42,23 +42,18 @@ namespace Domain.EnrollmentManagement.Entity
             return chapterProgress;
         }
 
-        public void RecalculateCompletion()
+        /// <summary>
+        /// The rate is completed lessons over the lessons the course has now. Progress of a chapter or lesson that was
+        /// removed from the course does not count.
+        /// </summary>
+        public void RecalculateCompletion(CourseStructure structure)
         {
-            if (!chapterProgresses.Any())
+            foreach (var chapter in chapterProgresses.Where(c => structure.ContainsChapter(c.ChapterID)))
             {
-                CompletionRate = 0;
-                IsCompleted = false;
-                return;
+                chapter.RecalculateCompletion(structure);
             }
 
-            foreach (var chapter in chapterProgresses)
-            {
-                chapter.RecalculateCompletion();
-            }
-
-            var completedLessons = chapterProgresses.Sum(c => c.LessonProgresses.Count(l => l.IsCompleted));
-            var totalLessons = chapterProgresses.Sum(c => c.LessonProgresses.Count);
-
+            var totalLessons = structure.TotalLessons;
             if (totalLessons == 0)
             {
                 CompletionRate = 0;
@@ -66,8 +61,10 @@ namespace Domain.EnrollmentManagement.Entity
                 return;
             }
 
+            var completedLessons = chapterProgresses.Sum(c => c.CompletedLessons(structure));
+
             CompletionRate = Math.Round((decimal)completedLessons * 100 / totalLessons, 2);
-            IsCompleted = completedLessons == totalLessons;
+            IsCompleted = completedLessons >= totalLessons;
         }
         #endregion
     }

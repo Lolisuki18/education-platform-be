@@ -60,27 +60,30 @@ namespace Domain.EnrollmentManagement.Entity
             CompletedAt = DateTime.UtcNow;
         }
 
-        public void RecalculateCompletion()
+        /// <summary>
+        /// A lesson with quizzes is completed by answering all of them correctly. A lesson without quizzes has nothing to
+        /// check: it is completed only when the student marks it (<see cref="MarkCompleted"/>), never by itself.
+        /// <paramref name="totalQuizzes"/> is the number of quizzes the lesson has, not the number attempted so far.
+        /// </summary>
+        public void RecalculateCompletion(int totalQuizzes)
         {
             if (IsCompleted) return;
 
-            if (CalculateCorrectQuizRate() >= 100m)
+            if (totalQuizzes > 0 && quizProgresses.Count(q => q.IsCorrect) >= totalQuizzes)
             {
                 IsCompleted = true;
                 CompletedAt = DateTime.UtcNow;
             }
         }
 
-        public decimal CalculateCorrectQuizRate()
+        /// <summary>Share of the lesson's quizzes answered correctly (0-100); a lesson without quizzes counts as 100.</summary>
+        public decimal CalculateCorrectQuizRate(int totalQuizzes)
         {
-            // No quizzes ? lesson is fully complete
-            if (!quizProgresses.Any())
+            if (totalQuizzes <= 0)
                 return 100m;
 
-            var total = quizProgresses.Count;
-            var correct = quizProgresses.Count(q => q.IsCorrect);
-
-            return Math.Round((decimal)correct * 100 / total, 2);
+            var correct = Math.Min(quizProgresses.Count(q => q.IsCorrect), totalQuizzes);
+            return Math.Round((decimal)correct * 100 / totalQuizzes, 2);
         }
 
         public QuizProgress AddQuizProgress(Guid quizId)

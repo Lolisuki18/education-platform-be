@@ -1,4 +1,5 @@
 using System.Text;
+using Application.Exceptions;
 using Domain.Common.Interfaces;
 using Infrastructure.Persistence;
 using Domain.EnrollmentManagement.Aggregate;
@@ -80,21 +81,6 @@ namespace Infrastructure.Implementation
                 .FirstOrDefaultAsync(e => e.EnrollmentID == enrollmentId, cancellationToken);
         }
 
-        public async Task<Enrollment?> GetEnrollmentForUpdate(Guid enrollmentId, CancellationToken cancellationToken = default)
-        {
-            return await context.Enrollments
-                .AsSplitQuery()
-                .Include(e => e.CourseProgress)
-                    .ThenInclude(cp => cp.ChapterProgresses)
-                        .ThenInclude(chp => chp.LessonProgresses)
-                            .ThenInclude(lp => lp.QuizProgresses)
-                .Include(e => e.CourseProgress)
-                    .ThenInclude(cp => cp.ChapterProgresses)
-                        .ThenInclude(chp => chp.LessonProgresses)
-                            .ThenInclude(lp => lp.Lesson)
-                .FirstOrDefaultAsync(e => e.EnrollmentID == enrollmentId, cancellationToken);
-        }
-
         public async Task<List<Guid>> GetEnrolledStudentIdsByCourseId(Guid courseId, CancellationToken cancellationToken = default)
         {
             return await context.Enrollments
@@ -106,52 +92,21 @@ namespace Infrastructure.Implementation
 
         public async Task UpsertLessonProgress(Guid enrollmentId, Guid chapterId, Guid lessonId, bool isCompleted, CancellationToken cancellationToken = default)
         {
-            // Load CourseProgress with ChapterProgresses
-            var cp = await context.CourseProgresses
-                .Include(x => x.ChapterProgresses)
-                    .ThenInclude(chp => chp.LessonProgresses)
-                .FirstOrDefaultAsync(x => x.EnrollmentID == enrollmentId, cancellationToken);
+            var (enrollment, cp, structure) = await LoadProgressAsync(enrollmentId, cancellationToken);
 
-            if (cp == null)
-            {
-                var enrollment = await context.Enrollments.FirstOrDefaultAsync(e => e.EnrollmentID == enrollmentId, cancellationToken);
-                if (enrollment == null) throw new InvalidOperationException("Enrollment not found");
+            // The ids come from the client: a lesson that is not part of the enrolled course must not leave a trace
+            if (!structure.ContainsLesson(chapterId, lessonId))
+                throw new BadRequestException("The lesson does not belong to the course of this enrollment.");
 
-                cp = new CourseProgress(Guid.NewGuid(), enrollmentId);
-                context.CourseProgresses.Add(cp);
-            }
+            var chp = GetOrAddChapterProgress(cp, chapterId);
+            var lp = GetOrAddLessonProgress(chp, lessonId);
 
-            // Load or create ChapterProgress
-            var chp = cp.ChapterProgresses.FirstOrDefault(x => x.ChapterID == chapterId);
-            if (chp == null)
-            {
-                chp = cp.AddChapterProgress(chapterId);
-                context.ChapterProgresses.Add(chp);
-            }
-
-            // Load or create LessonProgress
-            var lp = chp.LessonProgresses.FirstOrDefault(x => x.LessonID == lessonId);
-            if (lp == null)
-            {
-                lp = chp.AddLessonProgress(lessonId);
-                context.LessonProgresses.Add(lp);
-            }
-
-            // Mark as completed if needed
-            if (isCompleted && !lp.IsCompleted)
+            // The student marks a lesson without quizzes as done. A lesson with quizzes is done when its quizzes are
+            // answered correctly, whatever the client says.
+            if (isCompleted && !lp.IsCompleted && structure.QuizCount(chapterId, lessonId) == 0)
                 lp.MarkCompleted();
 
-            // Recalculate all progress
-            chp.RecalculateCompletion();
-            cp.RecalculateCompletion();
-
-            // Update Enrollment CompletedAt if course finished
-            if (cp.IsCompleted)
-            {
-                var enrollment = await context.Enrollments.FirstOrDefaultAsync(e => e.EnrollmentID == enrollmentId, cancellationToken);
-                if (enrollment != null && enrollment.CompletedAt == null)
-                    enrollment.CompleteEnrollment(null);
-            }
+            Recalculate(enrollment, cp, structure);
         }
 
         public async Task<(bool isCorrect, List<string> correctAnswers, string explanation)> UpsertQuizProgress(
@@ -162,38 +117,14 @@ namespace Infrastructure.Implementation
             List<string> submittedAnswers,
             CancellationToken cancellationToken = default)
         {
-            // Load CourseProgress
-            var cp = await context.CourseProgresses
-                .Include(x => x.ChapterProgresses)
-                    .ThenInclude(chp => chp.LessonProgresses)
-                        .ThenInclude(lp => lp.QuizProgresses)
-                .FirstOrDefaultAsync(x => x.EnrollmentID == enrollmentId, cancellationToken);
+            var (enrollment, cp, structure) = await LoadProgressAsync(enrollmentId, cancellationToken);
 
-            if (cp == null)
-            {
-                var enrollment = await context.Enrollments.FirstOrDefaultAsync(e => e.EnrollmentID == enrollmentId, cancellationToken);
-                if (enrollment == null)
-                    throw new InvalidOperationException("Enrollment not found");
+            // Answering a quiz of another course would reveal whether a guess is right: only this course's quizzes exist here
+            if (!structure.ContainsQuiz(chapterId, lessonId, quizId))
+                throw new BadRequestException("The quiz does not belong to the course of this enrollment.");
 
-                cp = new CourseProgress(Guid.NewGuid(), enrollmentId);
-                context.CourseProgresses.Add(cp);
-            }
-
-            // ChapterProgress
-            var chp = cp.ChapterProgresses.FirstOrDefault(x => x.ChapterID == chapterId);
-            if (chp == null)
-            {
-                chp = cp.AddChapterProgress(chapterId);
-                context.ChapterProgresses.Add(chp);
-            }
-
-            // LessonProgress
-            var lp = chp.LessonProgresses.FirstOrDefault(x => x.LessonID == lessonId);
-            if (lp == null)
-            {
-                lp = chp.AddLessonProgress(lessonId);
-                context.LessonProgresses.Add(lp);
-            }
+            var chp = GetOrAddChapterProgress(cp, chapterId);
+            var lp = GetOrAddLessonProgress(chp, lessonId);
 
             // Load Quiz with Answer
             var quiz = await context.Quizzes
@@ -201,7 +132,7 @@ namespace Infrastructure.Implementation
                 .FirstOrDefaultAsync(q => q.QuizID == quizId, cancellationToken);
 
             if (quiz == null)
-                throw new InvalidOperationException("Quiz not found");
+                throw new NotFoundException("Quiz not found");
 
             // Normalize submitted answers
             var submitted = submittedAnswers?
@@ -240,24 +171,99 @@ namespace Infrastructure.Implementation
 
             qp.RegisterAttempt(isCorrect);
 
-            // Recalculate completion
-            lp.RecalculateCompletion();
-            chp.RecalculateCompletion();
-            cp.RecalculateCompletion();
-
-            // Mark enrollment completed
-            if (cp.IsCompleted)
-            {
-                var enrollment = await context.Enrollments.FirstOrDefaultAsync(e => e.EnrollmentID == enrollmentId, cancellationToken);
-                if (enrollment != null && enrollment.CompletedAt == null)
-                {
-                    enrollment.GetType()
-                        .GetProperty("CompletedAt")?
-                        .SetValue(enrollment, DateTime.UtcNow);
-                }
-            }
+            Recalculate(enrollment, cp, structure);
 
             return (isCorrect, correct, quiz.Note ?? "No explanation provided.");
+        }
+
+        /// <summary>The enrollment, its progress (created on first use) and the course it is measured against.</summary>
+        private async Task<(Enrollment Enrollment, CourseProgress Progress, CourseStructure Structure)> LoadProgressAsync(
+            Guid enrollmentId, CancellationToken cancellationToken)
+        {
+            // Locks the enrollment row until the surrounding transaction ends: two requests for the same enrollment (a phone
+            // and a laptop, a double tap) take turns instead of both creating the same progress rows
+            var enrollment = (await context.Enrollments
+                    .FromSqlInterpolated($"SELECT * FROM \"Enrollments\" WHERE \"EnrollmentID\" = {enrollmentId} FOR UPDATE")
+                    .ToListAsync(cancellationToken))
+                .FirstOrDefault()
+                ?? throw new NotFoundException("Enrollment not found");
+
+            var cp = await context.CourseProgresses
+                .Include(x => x.ChapterProgresses)
+                    .ThenInclude(chp => chp.LessonProgresses)
+                        .ThenInclude(lp => lp.QuizProgresses)
+                .FirstOrDefaultAsync(x => x.EnrollmentID == enrollmentId, cancellationToken);
+
+            if (cp == null)
+            {
+                cp = new CourseProgress(Guid.NewGuid(), enrollmentId);
+                context.CourseProgresses.Add(cp);
+            }
+
+            return (enrollment, cp, await LoadStructureAsync(enrollment.CourseID, cancellationToken));
+        }
+
+        private async Task<CourseStructure> LoadStructureAsync(Guid courseId, CancellationToken cancellationToken)
+        {
+            var chapterIds = await context.Chapters.AsNoTracking()
+                .Where(c => c.CourseID == courseId)
+                .Select(c => c.ChapterID)
+                .ToListAsync(cancellationToken);
+
+            var lessons = await context.Lessons.AsNoTracking()
+                .Where(l => chapterIds.Contains(l.ChapterID))
+                .Select(l => new { l.LessonID, l.ChapterID })
+                .ToListAsync(cancellationToken);
+
+            var lessonIds = lessons.Select(l => l.LessonID).ToList();
+            var quizzesByLesson = (await context.Quizzes.AsNoTracking()
+                    .Where(q => lessonIds.Contains(q.LessonID))
+                    .Select(q => new { q.QuizID, q.LessonID })
+                    .ToListAsync(cancellationToken))
+                .GroupBy(q => q.LessonID)
+                .ToDictionary(g => g.Key, g => (IReadOnlySet<Guid>)g.Select(q => q.QuizID).ToHashSet());
+
+            var chapters = chapterIds.ToDictionary(
+                id => id,
+                id => (IReadOnlyDictionary<Guid, IReadOnlySet<Guid>>)lessons
+                    .Where(l => l.ChapterID == id)
+                    .ToDictionary(
+                        l => l.LessonID,
+                        l => quizzesByLesson.TryGetValue(l.LessonID, out var quizzes) ? quizzes : new HashSet<Guid>()));
+
+            return new CourseStructure(chapters);
+        }
+
+        private ChapterProgress GetOrAddChapterProgress(CourseProgress cp, Guid chapterId)
+        {
+            var chp = cp.ChapterProgresses.FirstOrDefault(x => x.ChapterID == chapterId);
+            if (chp == null)
+            {
+                chp = cp.AddChapterProgress(chapterId);
+                context.ChapterProgresses.Add(chp);
+            }
+
+            return chp;
+        }
+
+        private LessonProgress GetOrAddLessonProgress(ChapterProgress chp, Guid lessonId)
+        {
+            var lp = chp.LessonProgresses.FirstOrDefault(x => x.LessonID == lessonId);
+            if (lp == null)
+            {
+                lp = chp.AddLessonProgress(lessonId);
+                context.LessonProgresses.Add(lp);
+            }
+
+            return lp;
+        }
+
+        private static void Recalculate(Enrollment enrollment, CourseProgress cp, CourseStructure structure)
+        {
+            cp.RecalculateCompletion(structure);
+
+            if (cp.IsCompleted && enrollment.CompletedAt == null)
+                enrollment.CompleteEnrollment(null);
         }
 
         public async Task<Enrollment?> GetEnrollmentStatistic(Guid enrollmentId, CancellationToken cancellationToken = default)
