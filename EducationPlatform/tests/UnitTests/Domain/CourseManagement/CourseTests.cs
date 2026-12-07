@@ -182,6 +182,17 @@ namespace UnitTests.DomainTests.CourseManagement
         }
 
         [Fact]
+        public void Course_ReviewCourse_ARepeatedPolicy_IsRecordedOnce()
+        {
+            var course = CreateTestCourse();
+            var policyId = Guid.NewGuid();
+
+            var violatedPolicies = course.ReviewCourse(new List<Guid> { policyId, policyId }, null, "note", Guid.NewGuid());
+
+            violatedPolicies.Should().HaveCount(1);
+        }
+
+        [Fact]
         public void Course_ReviewCourse_WithViolations_ShouldRejectAndAddViolatedPolicies()
         {
             var course = CreateTestCourse();
