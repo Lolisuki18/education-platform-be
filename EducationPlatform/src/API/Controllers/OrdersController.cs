@@ -10,7 +10,7 @@ using Application.Features.Orders.Commands.ProcessPayOSWebhook;
 using Application.Options;
 using API.Models.Orders;
 using API.Models.Common;
-using MediatR;
+using Mediation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;

@@ -2,7 +2,7 @@ using Application.Features.Notifications;
 using Application.Results;
 using API.Models.Common;
 using Asp.Versioning;
-using MediatR;
+using Mediation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

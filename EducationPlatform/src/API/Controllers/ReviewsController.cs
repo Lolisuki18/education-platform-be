@@ -3,7 +3,7 @@ using Application.Results;
 using Application.Features.StudentReview.Command;
 using Application.Features.StudentReview.Queries;
 using API.Models.Common;
-using MediatR;
+using Mediation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
