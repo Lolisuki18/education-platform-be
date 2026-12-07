@@ -11,6 +11,13 @@ exporters:
   # Prometheus scrapes this port; counters get the usual _total suffix, units become part of the name (..._seconds)
   prometheus:
     endpoint: 0.0.0.0:8889
+  # Traces go to Tempo, logs to Loki (which accepts OTLP natively); both keep the TraceId, so Grafana can jump between them
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
   debug:
     verbosity: basic
 
@@ -23,4 +30,8 @@ service:
     traces:
       receivers: [otlp]
       processors: [batch]
-      exporters: [debug]
+      exporters: [otlp/tempo]
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlphttp/loki]
