@@ -74,9 +74,9 @@ namespace API.Controllers
         [OutputCache(PolicyName = OutputCachePolicies.PublicListing)]
         [AllowAnonymous]
         [HttpGet("{id:guid}")]
-        public async Task<ActionResult<ApiResponse<CourseDetailDTO>>> GetCourseDetail(Guid id)
+        public async Task<ActionResult<ApiResponse<CourseDetailDTO>>> GetCourseDetail(Guid id, [FromQuery] Guid? versionId = null)
         {
-            var course = await mediator.Send(new GetCourseDetailQuery { CourseID = id }, HttpContext.RequestAborted);
+            var course = await mediator.Send(new GetCourseDetailQuery { CourseID = id, VersionID = versionId }, HttpContext.RequestAborted);
             return Ok(ApiResponse<CourseDetailDTO>.Success(course));
         }
 
@@ -247,6 +247,24 @@ namespace API.Controllers
 
             var response = await BuildComplaintReviewResponse(request.ComplaintID, "Complaint reviewed successfully.");
             return Ok(ApiResponse<ReviewComplaintResponseDto>.Success(response));
+        }
+
+        /// <summary>Starts a new version of a published course, as a copy of the one students learn from now.</summary>
+        [Authorize(Roles = "Teacher")]
+        [HttpPost("{id:guid}/draft")]
+        public async Task<ActionResult<ApiResponse<Guid>>> StartDraft([FromRoute] Guid id)
+        {
+            var versionId = await mediator.Send(new Application.Features.Courses.Drafts.StartCourseDraftCommand { CourseID = id }, HttpContext.RequestAborted);
+            return Ok(ApiResponse<Guid>.Success(versionId));
+        }
+
+        /// <summary>Sends the draft of a new version to the administrators.</summary>
+        [Authorize(Roles = "Teacher")]
+        [HttpPost("{id:guid}/submit")]
+        public async Task<ActionResult<ApiResponse<string>>> SubmitDraft([FromRoute] Guid id)
+        {
+            await mediator.Send(new Application.Features.Courses.Drafts.SubmitCourseDraftCommand { CourseID = id }, HttpContext.RequestAborted);
+            return Ok(ApiResponse<string>.Success("Version submitted for review."));
         }
 
         [Authorize(Roles = "Teacher")]
