@@ -132,7 +132,8 @@ namespace IntegrationTests
                 "Introduction to Algebra",
                 "Chapter 1: Basics",
                 1,
-                course1.CourseID
+                course1.CourseID,
+                course1.LiveVersion!.CourseVersionID
             );
             // Add a Lesson to the Chapter
             var lesson = chapter.AddLesson(

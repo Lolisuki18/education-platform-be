@@ -11,6 +11,9 @@ namespace Infrastructure.Persistence.Configurations
         {
             entity.HasKey(q => q.QuizID);
 
+            // Ids are chosen by the domain, so a new child added to a tracked parent is inserted, not mistaken for an existing row
+            entity.Property(q => q.QuizID).ValueGeneratedNever();
+
             entity.Property(q => q.Question)
                   .IsRequired()
                   .HasMaxLength(2000);
