@@ -1,7 +1,7 @@
 using Application.Interface;
 using Application.Results;
 using Domain.OrderManagement.Enum;
-using MediatR;
+using Mediation;
 using Microsoft.EntityFrameworkCore;
 
 namespace Application.Features.Orders.Queries.GetDuplicatePayments
