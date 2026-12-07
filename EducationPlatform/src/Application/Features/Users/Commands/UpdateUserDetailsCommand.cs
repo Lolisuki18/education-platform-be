@@ -4,7 +4,7 @@ using Application.Results;
 using Application.Mapping;
 using Domain.Common.Interfaces;
 using Domain.IdentityManagement.Aggregate;
-using MediatR;
+using Mediation;
 using System;
 using System.Collections.Generic;
 using System.Linq;

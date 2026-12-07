@@ -9,7 +9,7 @@ using Domain.CourseManagement.Entity;
 using Domain.EnrollmentManagement.Aggregate;
 using Domain.IdentityManagement.Aggregate;
 using Domain.IdentityManagement.Enum;
-using MediatR;
+using Mediation;
 
 namespace Application.Features.StudentReview.Command
 {

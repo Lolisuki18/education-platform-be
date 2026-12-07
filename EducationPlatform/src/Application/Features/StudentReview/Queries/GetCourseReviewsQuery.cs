@@ -3,7 +3,7 @@ using Application.Exceptions;
 using Application.Interface;
 using Application.Mapping;
 using Application.Results;
-using MediatR;
+using Mediation;
 using Microsoft.EntityFrameworkCore;
 
 namespace Application.Features.StudentReview.Queries

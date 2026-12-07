@@ -5,7 +5,7 @@ using Application.Exceptions;
 using Application.Interface;
 using Domain.Common.Interfaces;
 using Domain.IdentityManagement.Aggregate;
-using MediatR;
+using Mediation;
 
 namespace Application.Features.Users.Commands
 {
