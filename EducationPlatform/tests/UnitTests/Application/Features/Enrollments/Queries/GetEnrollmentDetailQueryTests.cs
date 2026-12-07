@@ -213,6 +213,87 @@ namespace UnitTests.Application.Features.Enrollments.Queries.GetEnrollmentDetail
             quizProgress.Quiz.Answer.CorrectAnswers.Should().BeEmpty();
         }
 
+        [Fact]
+        public async Task Handle_QuizAnswersInTheCourseContent_AreNotSentToTheStudent()
+        {
+            var studentId = Guid.NewGuid();
+            var enrollment = new Enrollment(Guid.NewGuid(), studentId, Guid.NewGuid(), null);
+            _mockCurrentUser.Setup(u => u.Id).Returns(studentId);
+            _mockCurrentUser.Setup(u => u.Role).Returns("Student");
+            _mockEnrollmentRepository
+                .Setup(r => r.GetEnrollmentDetailByID(enrollment.EnrollmentID, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(enrollment);
+
+            // The course carried by the enrollment has its own copy of every quiz, answers included
+            _mockMapper.Setup(m => m.Map<EnrollmentDetailDTO>(enrollment)).Returns(new EnrollmentDetailDTO
+            {
+                Course = new CourseDetailDTO
+                {
+                    Chapters = new List<ChapterDTO>
+                    {
+                        new ChapterDTO
+                        {
+                            Lessons = new List<LessonDTO>
+                            {
+                                new LessonDTO
+                                {
+                                    Quizzes = new List<QuizDTO>
+                                    {
+                                        new QuizDTO { Answer = new QuizAnswerDTO { CorrectAnswers = new List<string> { "secret" } } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            var result = await _handler.Handle(new GetEnrollmentDetailQuery { EnrollmentID = enrollment.EnrollmentID }, CancellationToken.None);
+
+            result.Course.Chapters.SelectMany(c => c.Lessons).SelectMany(l => l.Quizzes)
+                .Should().OnlyContain(q => q.Answer.CorrectAnswers.Count == 0);
+        }
+
+        [Fact]
+        public async Task Handle_ChapterCompletionRate_IsMeasuredAgainstTheLessonsOfTheChapter()
+        {
+            var studentId = Guid.NewGuid();
+            var chapterId = Guid.NewGuid();
+            var enrollment = new Enrollment(Guid.NewGuid(), studentId, Guid.NewGuid(), null);
+            _mockCurrentUser.Setup(u => u.Id).Returns(studentId);
+            _mockCurrentUser.Setup(u => u.Role).Returns("Student");
+            _mockEnrollmentRepository
+                .Setup(r => r.GetEnrollmentDetailByID(enrollment.EnrollmentID, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(enrollment);
+
+            // Four lessons in the chapter, the student has started (and finished) one of them
+            _mockMapper.Setup(m => m.Map<EnrollmentDetailDTO>(enrollment)).Returns(new EnrollmentDetailDTO
+            {
+                Course = new CourseDetailDTO
+                {
+                    Chapters = new List<ChapterDTO>
+                    {
+                        new ChapterDTO { ChapterID = chapterId, Lessons = Enumerable.Range(0, 4).Select(_ => new LessonDTO()).ToList() }
+                    }
+                },
+                CourseProgress = new CourseProgressDTO
+                {
+                    ChapterProgresses = new List<ChapterProgressDTO>
+                    {
+                        new ChapterProgressDTO
+                        {
+                            ChapterID = chapterId,
+                            LessonProgresses = new List<LessonProgressDTO> { new LessonProgressDTO { IsCompleted = true } }
+                        }
+                    }
+                }
+            });
+
+            var result = await _handler.Handle(new GetEnrollmentDetailQuery { EnrollmentID = enrollment.EnrollmentID }, CancellationToken.None);
+
+            result.CourseProgress.ChapterProgresses.Single().CompletionRate.Should().Be(25m);
+        }
+
         private EnrollmentDetailDTO CreateSampleDto(Guid enrollmentId)
         {
             return new EnrollmentDetailDTO

@@ -146,7 +146,8 @@ namespace UnitTests.DomainTests.EnrollmentManagement
         public void LessonProgress_CalculateCorrectQuizRate_WithNoQuizzes_ShouldReturn100()
         {
             var lessonProgress = new LessonProgress(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-            lessonProgress.CalculateCorrectQuizRate().Should().Be(100m);
+
+            lessonProgress.CalculateCorrectQuizRate(0).Should().Be(100m);
         }
 
         [Fact]
@@ -159,7 +160,17 @@ namespace UnitTests.DomainTests.EnrollmentManagement
             quiz1.RegisterAttempt(true); // correct
             quiz2.RegisterAttempt(false); // incorrect
 
-            lessonProgress.CalculateCorrectQuizRate().Should().Be(50m);
+            lessonProgress.CalculateCorrectQuizRate(2).Should().Be(50m);
+        }
+
+        [Fact]
+        public void LessonProgress_CalculateCorrectQuizRate_CountsQuizzesNotYetAttempted()
+        {
+            var lessonProgress = new LessonProgress(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+            lessonProgress.AddQuizProgress(Guid.NewGuid()).RegisterAttempt(true);
+
+            // One of four quizzes answered: the other three are still to do
+            lessonProgress.CalculateCorrectQuizRate(4).Should().Be(25m);
         }
 
         [Fact]
@@ -169,13 +180,36 @@ namespace UnitTests.DomainTests.EnrollmentManagement
             var quiz = lessonProgress.AddQuizProgress(Guid.NewGuid());
 
             // Case 1: Rate is 0% -> Should not complete
-            lessonProgress.RecalculateCompletion();
+            lessonProgress.RecalculateCompletion(1);
             lessonProgress.IsCompleted.Should().BeFalse();
 
             // Case 2: Rate is 100% -> Should complete
             quiz.RegisterAttempt(true);
-            lessonProgress.RecalculateCompletion();
+            lessonProgress.RecalculateCompletion(1);
             lessonProgress.IsCompleted.Should().BeTrue();
+        }
+
+        [Fact]
+        public void LessonProgress_OneCorrectQuizOfSeveral_DoesNotCompleteTheLesson()
+        {
+            var lessonProgress = new LessonProgress(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+            lessonProgress.AddQuizProgress(Guid.NewGuid()).RegisterAttempt(true);
+
+            // The lesson has three quizzes, only one was answered so far
+            lessonProgress.RecalculateCompletion(3);
+
+            lessonProgress.IsCompleted.Should().BeFalse();
+        }
+
+        [Fact]
+        public void LessonProgress_WithoutQuizzes_IsNotCompletedByRecalculation()
+        {
+            var lessonProgress = new LessonProgress(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+
+            // Nothing to check, so nothing completes it but the student
+            lessonProgress.RecalculateCompletion(0);
+
+            lessonProgress.IsCompleted.Should().BeFalse();
         }
 
         [Fact]
@@ -208,6 +242,11 @@ namespace UnitTests.DomainTests.EnrollmentManagement
             quizProgress.IsCorrect.Should().BeTrue();
         }
 
+        private static CourseStructure Structure(params (Guid Chapter, Guid[] Lessons)[] chapters) =>
+            new(chapters.ToDictionary(
+                c => c.Chapter,
+                c => (IReadOnlyDictionary<Guid, IReadOnlySet<Guid>>)c.Lessons.ToDictionary(l => l, _ => (IReadOnlySet<Guid>)new HashSet<Guid>())));
+
         [Fact]
         public void CourseProgress_RecalculateCompletion_ShouldCalculateCompletionRateAndMarkCompletedCorrectly()
         {
@@ -215,43 +254,103 @@ namespace UnitTests.DomainTests.EnrollmentManagement
             var progress = enrollment.CourseProgress;
 
             // Setup: 2 chapters, 3 lessons total
-            var chapter1 = progress.AddChapterProgress(Guid.NewGuid());
-            var chapter2 = progress.AddChapterProgress(Guid.NewGuid());
+            var (c1, c2) = (Guid.NewGuid(), Guid.NewGuid());
+            var (l11, l12, l21) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+            var structure = Structure((c1, new[] { l11, l12 }), (c2, new[] { l21 }));
 
-            var lesson1_1 = chapter1.AddLessonProgress(Guid.NewGuid());
-            var lesson1_2 = chapter1.AddLessonProgress(Guid.NewGuid());
-            var lesson2_1 = chapter2.AddLessonProgress(Guid.NewGuid());
-
-            // Add quizzes to prevent automatic completion (since lessons without quizzes are considered complete by default)
-            lesson1_1.AddQuizProgress(Guid.NewGuid());
-            lesson1_2.AddQuizProgress(Guid.NewGuid());
-            lesson2_1.AddQuizProgress(Guid.NewGuid());
+            var chapter1 = progress.AddChapterProgress(c1);
+            var chapter2 = progress.AddChapterProgress(c2);
+            var lesson1_1 = chapter1.AddLessonProgress(l11);
+            var lesson1_2 = chapter1.AddLessonProgress(l12);
+            var lesson2_1 = chapter2.AddLessonProgress(l21);
 
             // Initial: 0 completed lessons -> Rate = 0%
-            progress.RecalculateCompletion();
+            progress.RecalculateCompletion(structure);
             progress.CompletionRate.Should().Be(0m);
             progress.IsCompleted.Should().BeFalse();
 
             // Complete 1 lesson -> Rate = 1/3 * 100 = 33.33%
             lesson1_1.MarkCompleted();
-            progress.RecalculateCompletion();
+            progress.RecalculateCompletion(structure);
             progress.CompletionRate.Should().Be(33.33m);
             progress.IsCompleted.Should().BeFalse();
             chapter1.IsCompleted.Should().BeFalse(); // Not all lessons in chapter 1 are completed
 
             // Complete second lesson in chapter 1 -> Chapter 1 should be completed, Rate = 2/3 * 100 = 66.67%
             lesson1_2.MarkCompleted();
-            progress.RecalculateCompletion();
+            progress.RecalculateCompletion(structure);
             progress.CompletionRate.Should().Be(66.67m);
             progress.IsCompleted.Should().BeFalse();
             chapter1.IsCompleted.Should().BeTrue();
 
             // Complete last lesson in chapter 2 -> Course progress should be fully completed, Rate = 100%
             lesson2_1.MarkCompleted();
-            progress.RecalculateCompletion();
+            progress.RecalculateCompletion(structure);
             progress.CompletionRate.Should().Be(100m);
             progress.IsCompleted.Should().BeTrue();
             chapter2.IsCompleted.Should().BeTrue();
+        }
+
+        [Fact]
+        public void CourseProgress_OneLessonDoneOfTen_IsTenPercent_NotComplete()
+        {
+            var progress = new Enrollment(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow).CourseProgress;
+            var chapterId = Guid.NewGuid();
+            var lessons = Enumerable.Range(0, 10).Select(_ => Guid.NewGuid()).ToArray();
+            var structure = Structure((chapterId, lessons));
+
+            // The student touched a single lesson, the other nine have no progress row at all
+            progress.AddChapterProgress(chapterId).AddLessonProgress(lessons[0]).MarkCompleted();
+            progress.RecalculateCompletion(structure);
+
+            progress.CompletionRate.Should().Be(10m);
+            progress.IsCompleted.Should().BeFalse();
+        }
+
+        [Fact]
+        public void CourseProgress_IgnoresProgressOfLessonsThatLeftTheCourse()
+        {
+            var progress = new Enrollment(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow).CourseProgress;
+            var (chapterId, kept, removed) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+            var chapter = progress.AddChapterProgress(chapterId);
+            chapter.AddLessonProgress(kept);
+            chapter.AddLessonProgress(removed).MarkCompleted();
+
+            progress.RecalculateCompletion(Structure((chapterId, new[] { kept })));
+
+            progress.CompletionRate.Should().Be(0m);
+            progress.IsCompleted.Should().BeFalse();
+        }
+
+        [Fact]
+        public void CourseProgress_OfACourseWithoutLessons_IsNeverComplete()
+        {
+            var progress = new Enrollment(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow).CourseProgress;
+
+            progress.RecalculateCompletion(CourseStructure.Empty);
+
+            progress.IsCompleted.Should().BeFalse();
+            progress.CompletionRate.Should().Be(0m);
+        }
+
+        [Fact]
+        public void CourseStructure_KnowsWhatBelongsToTheCourse()
+        {
+            var (chapterId, lessonId, quizId) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+            var structure = new CourseStructure(new Dictionary<Guid, IReadOnlyDictionary<Guid, IReadOnlySet<Guid>>>
+            {
+                [chapterId] = new Dictionary<Guid, IReadOnlySet<Guid>> { [lessonId] = new HashSet<Guid> { quizId } }
+            });
+
+            structure.ContainsChapter(chapterId).Should().BeTrue();
+            structure.ContainsLesson(chapterId, lessonId).Should().BeTrue();
+            structure.ContainsQuiz(chapterId, lessonId, quizId).Should().BeTrue();
+            structure.QuizCount(chapterId, lessonId).Should().Be(1);
+            structure.TotalLessons.Should().Be(1);
+
+            // A real lesson under the wrong chapter, an unknown quiz: both are foreign
+            structure.ContainsLesson(Guid.NewGuid(), lessonId).Should().BeFalse();
+            structure.ContainsQuiz(chapterId, lessonId, Guid.NewGuid()).Should().BeFalse();
         }
     }
 }
