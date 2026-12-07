@@ -4,7 +4,7 @@ using Domain.Common.Interfaces;
 using Domain.Exceptions;
 using Domain.OrderManagement.Aggregate;
 using FluentValidation;
-using MediatR;
+using Mediation;
 
 namespace Application.Features.Orders.Commands.ResolveDuplicatePayment
 {

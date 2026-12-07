@@ -4,7 +4,7 @@ using Application.Exceptions;
 using Application.Features.Orders.Commands.FinishOrder;
 using Application.Interface;
 using Application.Options;
-using MediatR;
+using Mediation;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 

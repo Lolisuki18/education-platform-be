@@ -1,5 +1,5 @@
 using Application.Common;
-using MediatR;
+using Mediation;
 using Domain.Common.Interfaces;
 using Domain.OrderManagement.Aggregate;
 

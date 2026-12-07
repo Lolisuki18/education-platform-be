@@ -3,7 +3,7 @@ using Application.Interface;
 using Application.Results;
 using Domain.Common.Interfaces;
 using Domain.NotificationManagement.Aggregate;
-using MediatR;
+using Mediation;
 
 namespace Application.Features.Notifications
 {
