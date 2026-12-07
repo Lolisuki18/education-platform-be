@@ -21,6 +21,10 @@ namespace Infrastructure.Persistence.Configurations
             entity.Property(cp => cp.ChapterID)
                   .IsRequired();
 
+            // One progress row per chapter of a course progress: two requests racing to create it must not both succeed
+            entity.HasIndex(cp => new { cp.CourseProgressID, cp.ChapterID })
+                  .IsUnique();
+
             // ----- Relation to LessonProgress
             entity.HasMany(cp => cp.LessonProgresses)
                   .WithOne()

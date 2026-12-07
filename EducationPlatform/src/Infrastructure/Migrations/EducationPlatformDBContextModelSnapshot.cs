@@ -598,7 +598,8 @@ namespace Infrastructure.Migrations
 
                     b.HasIndex("ChapterID");
 
-                    b.HasIndex("CourseProgressID");
+                    b.HasIndex("CourseProgressID", "ChapterID")
+                        .IsUnique();
 
                     b.ToTable("ChapterProgresses");
                 });
@@ -653,9 +654,10 @@ namespace Infrastructure.Migrations
 
                     b.HasKey("LessonProgressID");
 
-                    b.HasIndex("ChapterProgressID");
-
                     b.HasIndex("LessonID");
+
+                    b.HasIndex("ChapterProgressID", "LessonID")
+                        .IsUnique();
 
                     b.ToTable("LessonProgresses");
                 });
@@ -683,9 +685,10 @@ namespace Infrastructure.Migrations
 
                     b.HasKey("QuizProgressID");
 
-                    b.HasIndex("LessonProgressID");
-
                     b.HasIndex("QuizID");
+
+                    b.HasIndex("LessonProgressID", "QuizID")
+                        .IsUnique();
 
                     b.ToTable("QuizProgresses");
                 });
