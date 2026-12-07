@@ -76,15 +76,9 @@ namespace Application.Mapping
         public static partial QuizProgressDTO? ToDto(QuizProgress? source);
         [MapperIgnoreTarget(nameof(LessonProgressDTO.CourseProgressID))]
         public static partial LessonProgressDTO? ToDto(LessonProgress? source);
-        [MapPropertyFromSource(nameof(ChapterProgressDTO.CompletionRate), Use = nameof(ChapterCompletionRate))]
+        // Needs the number of lessons of the chapter, which only the course knows: filled in by GetEnrollmentDetailQuery
+        [MapperIgnoreTarget(nameof(ChapterProgressDTO.CompletionRate))]
         public static partial ChapterProgressDTO? ToDto(ChapterProgress? source);
-
-        /// <summary>Share of the chapter's lessons that are completed, 0-100 with two decimals (same scale as the course's rate).</summary>
-        private static decimal ChapterCompletionRate(ChapterProgress source)
-        {
-            var lessons = source.LessonProgresses;
-            return lessons.Count == 0 ? 0 : Math.Round((decimal)lessons.Count(l => l.IsCompleted) * 100 / lessons.Count, 2);
-        }
         public static partial CourseProgressDTO? ToDto(CourseProgress? source);
         public static partial EnrollmentDTO? ToDto(Enrollment? source);
         public static partial EnrollmentDetailDTO? ToDetailDto(Enrollment? source);

@@ -24,8 +24,6 @@ namespace Domain.EnrollmentManagement.Aggregate
         // Get student statistics across enrollments
         Task<Enrollment?> GetEnrollmentStatistic(Guid enrollmentId, CancellationToken cancellationToken = default);
 
-        // Get enrollment for update (tracked)
-        Task<Enrollment?> GetEnrollmentForUpdate(Guid enrollmentId, CancellationToken cancellationToken = default);
 
         // Upsert lesson progress (handles chapters internally)
         Task UpsertLessonProgress(Guid enrollmentId, Guid chapterId, Guid lessonId, bool isCompleted, CancellationToken cancellationToken = default);

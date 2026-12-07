@@ -50,22 +50,21 @@ namespace Domain.EnrollmentManagement.Entity
             return lessonProgress;
         }
 
-        public void RecalculateCompletion()
+        /// <summary>Completed when every lesson the chapter has (not only the ones started) is completed.</summary>
+        public void RecalculateCompletion(CourseStructure structure)
         {
-            if (!lessonProgresses.Any())
-            {
-                IsCompleted = false;
-                return;
-            }
-
             foreach (var lesson in lessonProgresses)
             {
-                lesson.RecalculateCompletion();
+                lesson.RecalculateCompletion(structure.QuizCount(ChapterID, lesson.LessonID));
             }
 
-            IsCompleted = lessonProgresses.All(l => l.IsCompleted);
+            var totalLessons = structure.LessonCount(ChapterID);
+            IsCompleted = totalLessons > 0 && CompletedLessons(structure) == totalLessons;
         }
+
+        /// <summary>Lessons of this chapter that are completed and still exist in the course.</summary>
+        public int CompletedLessons(CourseStructure structure) =>
+            lessonProgresses.Count(l => l.IsCompleted && structure.ContainsLesson(ChapterID, l.LessonID));
     }
 
 }
-
