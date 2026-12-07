@@ -1,4 +1,4 @@
-using MediatR;
+using Mediation;
 using Domain.Common.Interfaces;
 using Application.Interface;
 using Application.Exceptions;

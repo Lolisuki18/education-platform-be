@@ -5,7 +5,7 @@ using Domain.Common.Interfaces;
 using Domain.Exceptions;
 using Domain.IdentityManagement.Aggregate;
 using FluentValidation;
-using MediatR;
+using Mediation;
 
 namespace Application.Features.Identity.Commands.ResetPassword
 {

@@ -2,7 +2,7 @@ using Application.Interface;
 using Domain.Common.Interfaces;
 using Domain.IdentityManagement.Aggregate;
 using FluentValidation;
-using MediatR;
+using Mediation;
 
 namespace Application.Features.Identity.Commands.ForgotPassword
 {

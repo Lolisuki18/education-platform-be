@@ -1,4 +1,4 @@
-using MediatR;
+using Mediation;
 using Domain.Common.Interfaces;
 using Domain.IdentityManagement.Aggregate;
 
