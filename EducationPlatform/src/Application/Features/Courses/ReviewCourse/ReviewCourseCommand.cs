@@ -1,4 +1,4 @@
-using MediatR;
+using Mediation;
 
 namespace Application.Features.Courses.ReviewCourse
 {

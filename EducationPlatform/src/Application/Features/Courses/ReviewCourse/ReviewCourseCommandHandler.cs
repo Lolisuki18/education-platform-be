@@ -1,7 +1,7 @@
 using Application.Exceptions;
 using Domain.CourseManagement.Aggregate;
 using Domain.Common.Interfaces;
-using MediatR;
+using Mediation;
 using Application.Interface;
 
 namespace Application.Features.Courses.ReviewCourse
