@@ -9,7 +9,7 @@ using Application.Interface;
 using Application.Options;
 using Application.Results;
 using FluentAssertions;
-using MediatR;
+using Mediation;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;

@@ -8,7 +8,7 @@ using Application.Results;
 using Application.Mapping;
 using Domain.AcademicManagement.Aggregate;
 using FluentAssertions;
-using MediatR;
+using Mediation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Moq;

@@ -9,11 +9,11 @@
   ./loadtests/run.ps1 checkout -Env VUS=25
 
 .NOTES
-  Scenarios: login | webhook | checkout   (loadtests/k6/<name>.js)
+  Scenarios: login | webhook | checkout | browse  (loadtests/k6/<name>.js)
   The scenario joins the compose network and talks to http://api:8080 directly.
 #>
 param(
-    [Parameter(Mandatory = $true)][ValidateSet('login', 'webhook', 'checkout')] [string] $Scenario,
+    [Parameter(Mandatory = $true)][ValidateSet('login', 'webhook', 'checkout', 'browse')] [string] $Scenario,
     [string[]] $Env = @(),
     [string] $Network = 'education-platform_default'
 )

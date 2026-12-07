@@ -2,6 +2,7 @@ using Application.Mapping;
 using Application.Results;
 using Domain.AcademicManagement.Aggregate;
 using Domain.CourseManagement.Aggregate;
+using Domain.EnrollmentManagement.Entity;
 using Domain.IdentityManagement.Aggregate;
 using Domain.IdentityManagement.Enum;
 using FluentAssertions;
@@ -108,6 +109,25 @@ namespace UnitTests.Application.Mapping
             var act = () => _mapper.Map<GradeDTO>(null!);
 
             act.Should().Throw<ArgumentNullException>();
+        }
+
+        [Theory]
+        [InlineData(0, 0, 0)]
+        [InlineData(3, 0, 0)]
+        [InlineData(3, 1, 33.33)]
+        [InlineData(4, 4, 100)]
+        public void AChapterProgress_ReportsTheShareOfCompletedLessons(int lessons, int completed, double expected)
+        {
+            var progress = new ChapterProgress(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+            for (var i = 0; i < lessons; i++)
+            {
+                var lesson = progress.AddLessonProgress(Guid.NewGuid());
+                if (i < completed) lesson.MarkCompleted();
+            }
+
+            var dto = ApplicationMapper.ToDto(progress)!;
+
+            dto.CompletionRate.Should().Be((decimal)expected);
         }
     }
 }

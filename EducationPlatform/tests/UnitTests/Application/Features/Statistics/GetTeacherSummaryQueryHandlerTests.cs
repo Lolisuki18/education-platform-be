@@ -97,6 +97,21 @@ namespace UnitTests.Application.Features.Statistics
         }
 
         [Fact]
+        public async Task AStudentInSeveralCourses_CountsOnce()
+        {
+            var first = AddCourse(_teacherId, "First", CourseStatus.Published);
+            var second = AddCourse(_teacherId, "Second", CourseStatus.Published);
+            var student = Guid.NewGuid();
+            _db.Enrollments.Add(new Enrollment(Guid.NewGuid(), student, first.CourseID, null));
+            _db.Enrollments.Add(new Enrollment(Guid.NewGuid(), student, second.CourseID, null));
+            _db.Enrollments.Add(new Enrollment(Guid.NewGuid(), Guid.NewGuid(), second.CourseID, null));
+
+            var result = await Run();
+
+            result.ActiveStudents.Should().Be(2);
+        }
+
+        [Fact]
         public async Task AveragesTheRatings_IgnoringDeletedReviewsAndOtherTeachers()
         {
             var mine = AddCourse(_teacherId, "Mine", CourseStatus.Published);
