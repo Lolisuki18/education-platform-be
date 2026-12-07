@@ -2,7 +2,7 @@ using Domain.Common.Interfaces;
 using Domain.CourseManagement.Events;
 using Domain.IdentityManagement.Aggregate;
 using Domain.IdentityManagement.Enum;
-using MediatR;
+using Mediation;
 using Microsoft.Extensions.Logging;
 using System.Threading;
 using System.Threading.Tasks;

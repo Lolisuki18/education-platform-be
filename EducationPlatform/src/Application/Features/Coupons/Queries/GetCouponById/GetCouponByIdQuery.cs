@@ -4,7 +4,7 @@ using Application.Results;
 using Application.Mapping;
 using Domain.Common.Interfaces;
 using Domain.OrderManagement.Aggregate;
-using MediatR;
+using Mediation;
 using System;
 using System.Threading;
 using System.Threading.Tasks;

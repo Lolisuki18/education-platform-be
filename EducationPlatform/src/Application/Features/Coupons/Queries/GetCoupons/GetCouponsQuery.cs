@@ -5,7 +5,7 @@ using Application.Mapping;
 using Domain.Common.Interfaces;
 using Domain.OrderManagement.Aggregate;
 using Domain.OrderManagement.Enum;
-using MediatR;
+using Mediation;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
