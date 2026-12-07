@@ -12,6 +12,9 @@ namespace Infrastructure.Persistence.Configurations
         {
             entity.HasKey(l => l.ViolatedPolicyID);
 
+            // Ids are chosen by the domain, so a new child added to a tracked parent is inserted, not mistaken for an existing row
+            entity.Property(l => l.ViolatedPolicyID).ValueGeneratedNever();
+
             entity.Property(l => l.PolicyID)
                   .IsRequired();
 
