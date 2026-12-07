@@ -79,7 +79,7 @@ namespace Application.Features.Orders.Commands.ProcessPayOSReturn
             try
             {
                 // Finish right away so the student sees the course as soon as the browser lands on the frontend.
-                await _sender.Send(new FinishOrderCommand { OrderCode = orderCode }, cancellationToken);
+                await _sender.Send(new FinishOrderCommand { OrderCode = orderCode, PaidAmount = long.TryParse(request.Amount, out var paid) ? paid : null }, cancellationToken);
             }
             catch (Exception ex)
             {

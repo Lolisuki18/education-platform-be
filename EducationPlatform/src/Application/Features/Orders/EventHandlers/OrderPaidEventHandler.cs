@@ -82,7 +82,7 @@ namespace Application.Features.Orders.EventHandlers
                 {
                     var frontendUrl = _payOSOptions.FrontendUrl.TrimEnd('/');
                     string subject = ("Payment Confirmation - " + course.Title).Replace('\r', ' ').Replace('\n', ' ');
-                    string amountStr = (course.Price?.Amount ?? 0).ToString("N0") + " VND";
+                    string amountStr = order.TotalAmount.ToString("N0") + " VND";
                     string body = BuildPaymentSuccessEmailBody(student.Name, course.Title, order.OrderCode.ToString(), amountStr, frontendUrl);
                     var studentEmail = student.Email;
 

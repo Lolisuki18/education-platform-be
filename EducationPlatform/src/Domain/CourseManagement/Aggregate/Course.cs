@@ -170,7 +170,7 @@ namespace Domain.CourseManagement.Aggregate
 
             if (hasViolatedPolicies)
             {
-                foreach (var policyId in violatedPolicyIds!)
+                foreach (var policyId in violatedPolicyIds!.Distinct())
                 {
                     violatedPolicies.Add(new ViolatedPolicy(Guid.NewGuid(), policyId, CourseID));
                 }
