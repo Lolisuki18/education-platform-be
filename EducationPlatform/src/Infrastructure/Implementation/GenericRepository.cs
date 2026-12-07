@@ -20,7 +20,7 @@ namespace Infrastructure.Implementation
             this.context = context;
         }
 
-        public async Task<T?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+        public virtual async Task<T?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         {
             return await context.Set<T>().FindAsync(new object[] { id }, cancellationToken);
         }

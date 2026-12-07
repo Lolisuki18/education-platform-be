@@ -333,6 +333,9 @@ namespace Infrastructure.Migrations
                     b.Property<Guid>("CourseID")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid>("CourseVersionID")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
@@ -343,6 +346,9 @@ namespace Infrastructure.Migrations
                     b.Property<int>("Order")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("SourceChapterID")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -351,6 +357,8 @@ namespace Infrastructure.Migrations
                     b.HasKey("ChapterID");
 
                     b.HasIndex("CourseID");
+
+                    b.HasIndex("CourseVersionID");
 
                     b.ToTable("Chapters");
                 });
@@ -396,6 +404,54 @@ namespace Infrastructure.Migrations
                     b.ToTable("CourseReviews");
                 });
 
+            modelBuilder.Entity("Domain.CourseManagement.Entity.CourseVersion", b =>
+                {
+                    b.Property<Guid>("CourseVersionID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AdminNote")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("CourseID")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("RejectedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("CourseVersionID");
+
+                    b.HasIndex("CourseID")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CourseVersions_CourseID_Open")
+                        .HasFilter("\"Status\" IN (1, 4) OR (\"Status\" = 2 AND \"PublishedAt\" IS NULL)");
+
+                    b.HasIndex("CourseID", "Number")
+                        .IsUnique();
+
+                    b.HasIndex("CourseID", "Status")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CourseVersions_CourseID_Published")
+                        .HasFilter("\"Status\" = 3");
+
+                    b.ToTable("CourseVersions");
+                });
+
             modelBuilder.Entity("Domain.CourseManagement.Entity.Lesson", b =>
                 {
                     b.Property<Guid>("LessonID")
@@ -417,6 +473,9 @@ namespace Infrastructure.Migrations
 
                     b.Property<int>("Order")
                         .HasColumnType("integer");
+
+                    b.Property<Guid?>("SourceLessonID")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -516,6 +575,9 @@ namespace Infrastructure.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<Guid?>("SourceQuizID")
+                        .HasColumnType("uuid");
+
                     b.HasKey("QuizID");
 
                     b.HasIndex("LessonID");
@@ -556,6 +618,9 @@ namespace Infrastructure.Migrations
                     b.Property<Guid>("CourseID")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid>("CourseVersionID")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("EnrolledAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -568,6 +633,8 @@ namespace Infrastructure.Migrations
                     b.HasKey("EnrollmentID");
 
                     b.HasIndex("CourseID");
+
+                    b.HasIndex("CourseVersionID");
 
                     b.HasIndex("Status");
 
@@ -1190,6 +1257,12 @@ namespace Infrastructure.Migrations
                         .HasForeignKey("CourseID")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Domain.CourseManagement.Entity.CourseVersion", null)
+                        .WithMany()
+                        .HasForeignKey("CourseVersionID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Domain.CourseManagement.Entity.CourseReview", b =>
@@ -1209,6 +1282,15 @@ namespace Infrastructure.Migrations
                     b.Navigation("Course");
 
                     b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("Domain.CourseManagement.Entity.CourseVersion", b =>
+                {
+                    b.HasOne("Domain.CourseManagement.Aggregate.Course", null)
+                        .WithMany("Versions")
+                        .HasForeignKey("CourseID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Domain.CourseManagement.Entity.Lesson", b =>
@@ -1298,6 +1380,12 @@ namespace Infrastructure.Migrations
                     b.HasOne("Domain.CourseManagement.Aggregate.Course", "Course")
                         .WithMany()
                         .HasForeignKey("CourseID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Domain.CourseManagement.Entity.CourseVersion", null)
+                        .WithMany()
+                        .HasForeignKey("CourseVersionID")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -1488,6 +1576,8 @@ namespace Infrastructure.Migrations
             modelBuilder.Entity("Domain.CourseManagement.Aggregate.Course", b =>
                 {
                     b.Navigation("Chapters");
+
+                    b.Navigation("Versions");
 
                     b.Navigation("ViolatedPolicies");
                 });

@@ -38,6 +38,7 @@ namespace Infrastructure.Persistence
         // ====================
         public DbSet<Course> Courses => Set<Course>();
         public DbSet<Complaint> Complaints => Set<Complaint>();
+        public DbSet<CourseVersion> CourseVersions => Set<CourseVersion>();
         public DbSet<Chapter> Chapters => Set<Chapter>();
         public DbSet<Lesson> Lessons => Set<Lesson>();
         public DbSet<Quiz> Quizzes => Set<Quiz>();
