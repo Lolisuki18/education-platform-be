@@ -1,5 +1,5 @@
 using FluentValidation;
-using MediatR;
+using Mediation;
 
 namespace Application.Common.Behaviors
 {

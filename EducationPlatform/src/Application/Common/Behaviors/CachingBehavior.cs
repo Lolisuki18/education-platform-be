@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using Application.Interface;
 using Application.Options;
-using MediatR;
+using Mediation;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 

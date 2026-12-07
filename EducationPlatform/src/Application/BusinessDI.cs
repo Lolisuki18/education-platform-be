@@ -1,3 +1,4 @@
+using Application.Dispatching;
 using Application.Mapping;
 
 using Application.Interface;
@@ -12,14 +13,11 @@ namespace Application
         {
             services.AddSingleton<IMapper, GeneratedMapper>();
 
-            // Register MediatR
-            services.AddMediatR(cfg =>
-            {
-                cfg.RegisterServicesFromAssembly(typeof(ApplicationDI).Assembly);
-                cfg.AddOpenBehavior(typeof(Common.Behaviors.ValidationBehavior<,>));
-                cfg.AddOpenBehavior(typeof(Common.Behaviors.CachingBehavior<,>));
-                cfg.AddOpenBehavior(typeof(Common.Behaviors.SecurityEventBehavior<,>));
-            });
+            // Requests, notifications and the pipeline (validation runs first, then caching, then security events)
+            services.AddMediation(typeof(ApplicationDI).Assembly,
+                typeof(Common.Behaviors.ValidationBehavior<,>),
+                typeof(Common.Behaviors.CachingBehavior<,>),
+                typeof(Common.Behaviors.SecurityEventBehavior<,>));
 
             // Register FluentValidation
             services.AddValidatorsFromAssembly(typeof(ApplicationDI).Assembly);

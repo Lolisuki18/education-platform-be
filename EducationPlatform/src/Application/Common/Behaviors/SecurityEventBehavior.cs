@@ -6,7 +6,7 @@ using Application.Features.Identity.Commands.Logout;
 using Application.Features.Identity.Commands.ResetPassword;
 using Application.Features.Users.Commands;
 using Application.Interface;
-using MediatR;
+using Mediation;
 using Microsoft.Extensions.Logging;
 
 namespace Application.Common.Behaviors
