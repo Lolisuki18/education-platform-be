@@ -18,6 +18,12 @@ namespace Domain.CourseManagement.Entity
 
         public Guid CourseID { get; private set; }
 
+        /// <summary>The version of the course this chapter is part of.</summary>
+        public Guid CourseVersionID { get; private set; }
+
+        /// <summary>The chapter of the previous version this one was copied from, when it was copied.</summary>
+        public Guid? SourceChapterID { get; private set; }
+
         public IReadOnlyCollection<Lesson> Lessons
         {
             get { return lessons.AsReadOnly(); }
@@ -34,7 +40,8 @@ namespace Domain.CourseManagement.Entity
             string? description,
             string title,
             int order,
-            Guid courseId)
+            Guid courseId,
+            Guid courseVersionId = default)
         {
             if (chapterId == Guid.Empty)
                 throw new DomainException("Chapter ID cannot be empty");
@@ -50,9 +57,18 @@ namespace Domain.CourseManagement.Entity
             Description = description?.Trim();
             Order = order;
             CourseID = courseId;
+            CourseVersionID = courseVersionId;
         }
 
         #region Methods
+        /// <summary>A copy for a new version of the course, with all its lessons. Review notes are not carried over.</summary>
+        internal Chapter CloneFor(Guid courseVersionId)
+        {
+            var copy = new Chapter(Guid.NewGuid(), Description, Title, Order, CourseID, courseVersionId) { SourceChapterID = ChapterID };
+            copy.lessons.AddRange(lessons.Select(l => l.CloneFor(copy.ChapterID)));
+            return copy;
+        }
+
         public Lesson AddLesson(
             string title,
             string objectives,

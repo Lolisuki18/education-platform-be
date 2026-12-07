@@ -19,6 +19,8 @@ namespace Domain.CourseManagement.Entity
         protected Assignment() { }
 #pragma warning restore CS8618
 
+        internal Assignment CloneFor(Guid lessonId) => new(Guid.NewGuid(), Title, Description, MaxScore, lessonId);
+
         public Assignment(
             Guid assignmentId,
             string title,

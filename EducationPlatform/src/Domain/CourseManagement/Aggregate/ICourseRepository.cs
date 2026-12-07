@@ -40,6 +40,16 @@ namespace Domain.CourseManagement.Aggregate
             CancellationToken cancellationToken = default);
 
 
+        /// <summary>The course with its versions and all its content, tracked so that what the teacher changes is saved as a whole.</summary>
+        Task<Course?> GetCourseForEditing(
+            Guid courseId,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>The course with its versions, chapters and violated policies, tracked so that a review is saved as a whole.</summary>
+        Task<Course?> GetCourseForReview(
+            Guid courseId,
+            CancellationToken cancellationToken = default);
+
         Task ReplaceViolatedPolicies(
             Guid courseId,
             IEnumerable<ViolatedPolicy> newViolatedPolicies,

@@ -1,0 +1,80 @@
+using Domain.CourseManagement.Enum;
+using Domain.Exceptions;
+
+namespace Domain.CourseManagement.Entity
+{
+    /// <summary>
+    /// One version of the content (chapters, lessons, quizzes) of a course. A published version is never changed again:
+    /// students are pinned to the version they enrolled on, so their progress keeps pointing at what they learned from.
+    /// </summary>
+    public class CourseVersion
+    {
+        public Guid CourseVersionID { get; private set; }
+        public Guid CourseID { get; private set; }
+
+        /// <summary>1 for the first version, counting up.</summary>
+        public int Number { get; private set; }
+
+        public CourseVersionStatus Status { get; private set; }
+        public string? AdminNote { get; private set; }
+        public DateTime CreatedAt { get; private set; }
+        public DateTime? SubmittedAt { get; private set; }
+        public DateTime? RejectedAt { get; private set; }
+        public DateTime? PublishedAt { get; private set; }
+
+        // EF Core calls this constructor and then fills the properties
+        protected CourseVersion() { }
+
+        public CourseVersion(Guid courseVersionId, Guid courseId, int number, CourseVersionStatus status, DateTime createdAt)
+        {
+            if (courseVersionId == Guid.Empty)
+                throw new DomainException("Course version ID cannot be empty");
+
+            if (courseId == Guid.Empty)
+                throw new DomainException("Course ID cannot be empty");
+
+            if (number <= 0)
+                throw new DomainException("Course version number must be greater than zero");
+
+            CourseVersionID = courseVersionId;
+            CourseID = courseId;
+            Number = number;
+            Status = status;
+            CreatedAt = createdAt;
+            if (status == CourseVersionStatus.InReview)
+                SubmittedAt = createdAt;
+        }
+
+        /// <summary>
+        /// A version still on its way to being published: a draft, one waiting for a review, or one sent back before it ever
+        /// went live. A version that was published once is never open again: students are learning from it.
+        /// </summary>
+        public bool IsOpen =>
+            Status is CourseVersionStatus.Draft or CourseVersionStatus.InReview
+            || (Status == CourseVersionStatus.Rejected && PublishedAt == null);
+
+        internal void Submit(DateTime at)
+        {
+            Status = CourseVersionStatus.InReview;
+            SubmittedAt = at;
+            RejectedAt = null;
+        }
+
+        internal void Reject(DateTime at, string? adminNote)
+        {
+            Status = CourseVersionStatus.Rejected;
+            RejectedAt = at;
+            AdminNote = adminNote;
+        }
+
+        internal void Publish(DateTime at, string? adminNote)
+        {
+            Status = CourseVersionStatus.Published;
+            PublishedAt = at;
+            RejectedAt = null;
+            AdminNote = adminNote;
+        }
+
+        internal void Supersede() => Status = CourseVersionStatus.Superseded;
+    }
+}
