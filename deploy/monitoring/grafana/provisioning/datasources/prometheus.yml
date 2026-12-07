@@ -1,7 +1,34 @@
 apiVersion: 1
+
 datasources:
   - name: Prometheus
+    uid: prometheus
     type: prometheus
     access: proxy
     url: http://prometheus:9090
     isDefault: true
+
+  - name: Tempo
+    uid: tempo
+    type: tempo
+    access: proxy
+    url: http://tempo:3200
+    jsonData:
+      # From a trace to the log lines written during it
+      tracesToLogsV2:
+        datasourceUid: loki
+        filterByTraceID: true
+
+  - name: Loki
+    uid: loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    jsonData:
+      # From a log line to its trace: OTLP logs carry the trace id as structured metadata
+      derivedFields:
+        - name: TraceId
+          matcherType: label
+          matcherRegex: trace_id
+          datasourceUid: tempo
+          url: "$${__value.raw}"

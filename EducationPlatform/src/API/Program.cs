@@ -37,6 +37,22 @@ builder.Host.UseSerilog((context, services, configuration) =>
         .WriteTo.Console(outputTemplate:
             "[{Timestamp:HH:mm:ss} {Level:u3}] ({CorrelationId}) {Message:lj}{NewLine}{Exception}");
 
+    // Logs travel with the traces when an OTLP endpoint is set: every entry carries the TraceId/SpanId of the request,
+    // so a log line in Loki links to its trace in Tempo
+    var otlpEndpoint = context.Configuration["OpenTelemetry:OtlpEndpoint"];
+    if (!string.IsNullOrWhiteSpace(otlpEndpoint))
+    {
+        configuration.WriteTo.OpenTelemetry(options =>
+        {
+            options.Endpoint = otlpEndpoint;
+            options.Protocol = Serilog.Sinks.OpenTelemetry.OtlpProtocol.Grpc;
+            options.ResourceAttributes = new Dictionary<string, object>
+            {
+                ["service.name"] = context.Configuration["OpenTelemetry:ServiceName"] ?? "education-platform-api"
+            };
+        });
+    }
+
     // Containers log to the console only (the log shipper collects it); a file is for local development
     if (context.Configuration.GetValue("Logging:File:Enabled", context.HostingEnvironment.IsDevelopment()))
     {

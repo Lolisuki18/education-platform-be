@@ -14,7 +14,7 @@ using Application.Features.Academic.Commands.CreateSubject;
 using Application.Features.Academic.Commands.UpdateSubject;
 using Application.Features.Academic.Commands.DeactivateSubject;
 using Application.Results;
-using MediatR;
+using Mediation;
 using Microsoft.AspNetCore.Authorization;
 using API.Extensions;
 using Microsoft.AspNetCore.Mvc;
