@@ -45,8 +45,12 @@ namespace UnitTests.Application.Features.Courses.Queries.GetCoursesPaged
         {
             var course = new Course(Guid.NewGuid(), title, "Description", 100m, "thumb.png", null, "none", "outcomes",
                 teacher.UserID, _grade.GradeID, _subject.SubjectID, createdAt);
+            // Through the domain, so that the versions of the course say the same as its status
+            if (status == CourseStatus.Published)
+                course.MarkAsPublished(createdAt);
+            else if (status == CourseStatus.Rejected)
+                course.MarkAsRejected(createdAt, "Not good enough");
             _db.Courses.Add(course);
-            _db.Entry(course).Property(c => c.Status).CurrentValue = status;
             return course;
         }
 
@@ -141,6 +145,20 @@ namespace UnitTests.Application.Features.Courses.Queries.GetCoursesPaged
             SignInAs("Admin");
 
             (await Titles(new GetCoursesPagedQuery { Status = status })).Should().Equal(expectedTitle);
+        }
+
+        [Fact]
+        public async Task APublishedCourse_WithANewVersionInReview_IsInTheReviewQueue_AndStillPublished()
+        {
+            var course = AddCourse(_teacherA, "Updated", CourseStatus.Published, DateTime.UtcNow);
+            course.StartDraft(course.TeacherID);
+            course.AddChapter("New chapter", "d", 1);
+            course.SubmitDraft(course.TeacherID);
+            AddCourse(_teacherA, "Plain", CourseStatus.Published, DateTime.UtcNow);
+            SignInAs("Admin");
+
+            (await Titles(new GetCoursesPagedQuery { Status = "InReview" })).Should().Equal("Updated");
+            (await Titles(new GetCoursesPagedQuery { Status = "Published" })).Should().BeEquivalentTo("Updated", "Plain");
         }
 
         [Fact]

@@ -166,7 +166,7 @@ namespace UnitTests.Application.Features.Courses.Queries.GetCourseDetail
             {
                 CourseID = courseId,
                 Title = "Teacher Course",
-                Chapters = new List<ChapterDTO> { new ChapterDTO { ChapterID = Guid.NewGuid(), Title = "Chapter 1" } }
+                Chapters = new List<ChapterDTO> { new ChapterDTO { ChapterID = Guid.NewGuid(), Title = "Chapter 1", CourseVersionID = detailedCourse.WorkingVersion!.CourseVersionID } }
             };
 
             _mockMapper.Setup(m => m.Map<CourseDetailDTO>(detailedCourse)).Returns(expectedDto);
@@ -244,7 +244,7 @@ namespace UnitTests.Application.Features.Courses.Queries.GetCourseDetail
             {
                 CourseID = courseId,
                 Title = "Draft Course for Admin",
-                Chapters = new List<ChapterDTO> { new ChapterDTO { ChapterID = Guid.NewGuid(), Title = "Chapter 1" } }
+                Chapters = new List<ChapterDTO> { new ChapterDTO { ChapterID = Guid.NewGuid(), Title = "Chapter 1", CourseVersionID = detailedCourse.WorkingVersion!.CourseVersionID } }
             };
 
             _mockMapper.Setup(m => m.Map<CourseDetailDTO>(detailedCourse)).Returns(expectedDto);
@@ -276,7 +276,7 @@ namespace UnitTests.Application.Features.Courses.Queries.GetCourseDetail
                 CourseID = courseId,
                 Chapters = new List<ChapterDTO>
                 {
-                    new() { Lessons = new List<LessonDTO> { new() { VideoUrl = "videos/a.mp4" } } }
+                    new() { CourseVersionID = course.WorkingVersion!.CourseVersionID, Lessons = new List<LessonDTO> { new() { VideoUrl = "videos/a.mp4" } } }
                 }
             });
 
@@ -298,7 +298,7 @@ namespace UnitTests.Application.Features.Courses.Queries.GetCourseDetail
             _mockMapper.Setup(m => m.Map<CourseDetailDTO>(course)).Returns(new CourseDetailDTO
             {
                 CourseID = courseId,
-                Chapters = new List<ChapterDTO> { new() { Lessons = new List<LessonDTO> { new() { VideoUrl = "videos/a.mp4" } } } }
+                Chapters = new List<ChapterDTO> { new() { CourseVersionID = course.WorkingVersion!.CourseVersionID, Lessons = new List<LessonDTO> { new() { VideoUrl = "videos/a.mp4" } } } }
             });
 
             var result = await _handler.Handle(new GetCourseDetailQuery { CourseID = courseId }, CancellationToken.None);
