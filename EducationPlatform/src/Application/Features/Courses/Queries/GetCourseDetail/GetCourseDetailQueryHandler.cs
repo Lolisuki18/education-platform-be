@@ -6,7 +6,7 @@ using Domain.CourseManagement.Enum;
 using Domain.IdentityManagement.Enum;
 using Domain.Common.Interfaces;
 using Domain.CourseManagement.Aggregate;
-using MediatR;
+using Mediation;
 using Application.Interface;
 
 namespace Application.Features.Courses.Queries.GetCourseDetail

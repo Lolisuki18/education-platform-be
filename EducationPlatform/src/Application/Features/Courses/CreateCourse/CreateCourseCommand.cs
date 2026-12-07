@@ -1,5 +1,5 @@
 using Domain.CourseManagement.Enum;
-using MediatR;
+using Mediation;
 using System.IO;
 
 namespace Application.Features.Courses.CreateCourse

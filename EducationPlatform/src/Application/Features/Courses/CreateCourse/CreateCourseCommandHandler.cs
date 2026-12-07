@@ -3,7 +3,7 @@ using Domain.CourseManagement.Aggregate;
 using Domain.CourseManagement.Entity;
 using Domain.CourseManagement.Enum;
 using Domain.Common.Interfaces;
-using MediatR;
+using Mediation;
 using System;
 using System.Collections.Generic;
 using System.Threading;

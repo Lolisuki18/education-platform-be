@@ -1,5 +1,5 @@
 using Application.Results;
-using MediatR;
+using Mediation;
 using System;
 using System.Collections.Generic;
 
