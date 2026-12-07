@@ -13,6 +13,9 @@ namespace Domain.CourseManagement.Entity
 
         #region Properties
         public Guid LessonID { get; private set; }
+
+        /// <summary>The lesson of the previous version this one was copied from, when it was copied.</summary>
+        public Guid? SourceLessonID { get; private set; }
         public string Title { get; private set; }
         public string Objectives { get; private set; }
         public string Description { get; private set; }
@@ -89,6 +92,16 @@ namespace Domain.CourseManagement.Entity
         }
 
         #region Methods
+        /// <summary>A copy for the chapter of a new version, with its quizzes, materials and assignments.</summary>
+        internal Lesson CloneFor(Guid chapterId)
+        {
+            var copy = new Lesson(Guid.NewGuid(), Title, Objectives, Description, VideoUrl, Order, chapterId) { SourceLessonID = LessonID };
+            copy.quizzes.AddRange(quizzes.Select(q => q.CloneFor(copy.LessonID)));
+            copy.materials.AddRange(materials.Select(m => m.CloneFor(copy.LessonID)));
+            copy.assignments.AddRange(assignments.Select(a => a.CloneFor(copy.LessonID)));
+            return copy;
+        }
+
         public Quiz AddQuiz(string question, string? note)
         {
             var quiz = new Quiz(Guid.NewGuid(), question, note, LessonID);

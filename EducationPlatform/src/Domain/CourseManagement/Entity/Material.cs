@@ -22,6 +22,8 @@ namespace Domain.CourseManagement.Entity
         protected Material() { }
 #pragma warning restore CS8618
 
+        internal Material CloneFor(Guid lessonId) => new(Guid.NewGuid(), Name, Description, Url, Type, lessonId);
+
         public Material(
             Guid materialId,
             string name,

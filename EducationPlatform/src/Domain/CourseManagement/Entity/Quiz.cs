@@ -11,6 +11,9 @@ namespace Domain.CourseManagement.Entity
 
         #region Properties
         public Guid QuizID { get; private set; }
+
+        /// <summary>The quiz of the previous version this one was copied from, when it was copied.</summary>
+        public Guid? SourceQuizID { get; private set; }
         public string Question { get; private set; }
         public string? Note { get; private set; }
 
@@ -49,6 +52,14 @@ namespace Domain.CourseManagement.Entity
         }
 
         #region Methods
+        /// <summary>A copy for the lesson of a new version; it remembers which quiz it was copied from.</summary>
+        internal Quiz CloneFor(Guid lessonId)
+        {
+            var copy = new Quiz(Guid.NewGuid(), Question, Note, lessonId) { SourceQuizID = QuizID };
+            copy.Answer = Answer.Copy();
+            return copy;
+        }
+
         public void AddAnswer(
             QuizType type,
             IEnumerable<string>? answers = null,
