@@ -1,7 +1,7 @@
 using Application.Common.Behaviors;
 using FluentAssertions;
 using FluentValidation;
-using MediatR;
+using Mediation;
 using Xunit;
 
 namespace UnitTests.Application

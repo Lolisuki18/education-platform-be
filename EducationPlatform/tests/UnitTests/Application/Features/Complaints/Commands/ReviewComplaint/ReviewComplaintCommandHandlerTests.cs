@@ -5,7 +5,7 @@ using Domain.Common.Interfaces;
 using Domain.CourseManagement.Aggregate;
 using Domain.CourseManagement.Enum;
 using FluentAssertions;
-using MediatR;
+using Mediation;
 using Moq;
 using System;
 using System.Threading;

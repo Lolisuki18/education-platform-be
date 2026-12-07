@@ -4,7 +4,7 @@ using Application.Interface;
 using Domain.Common.Interfaces;
 using Domain.EnrollmentManagement.Aggregate;
 using FluentAssertions;
-using MediatR;
+using Mediation;
 using Moq;
 using System;
 using System.Threading;

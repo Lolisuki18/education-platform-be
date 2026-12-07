@@ -6,7 +6,7 @@ using Domain.IdentityManagement.Aggregate;
 using Domain.IdentityManagement.Enum;
 using Domain.IdentityManagement.ValueObject;
 using FluentAssertions;
-using MediatR;
+using Mediation;
 using Moq;
 using System;
 using System.Threading;
