@@ -3,7 +3,7 @@ using Application.Features.Complaints.Commands.CreateComplaint;
 using Domain.CourseManagement.Aggregate;
 using Domain.Common.Interfaces;
 using Domain.EnrollmentManagement.Aggregate;
-using MediatR;
+using Mediation;
 using Application.Interface;
 
 namespace Application.Features.Complaints.Commands.CreateComplaint
