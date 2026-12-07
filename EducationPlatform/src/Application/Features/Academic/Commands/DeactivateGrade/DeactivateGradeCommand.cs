@@ -5,7 +5,7 @@ using Application.Exceptions;
 using Application.Interface;
 using Domain.AcademicManagement.Aggregate;
 using Domain.Common.Interfaces;
-using MediatR;
+using Mediation;
 
 namespace Application.Features.Academic.Commands.DeactivateGrade
 {
