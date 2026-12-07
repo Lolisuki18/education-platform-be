@@ -84,6 +84,12 @@ namespace Infrastructure.Persistence.Configurations
             entity.HasIndex(c => c.Status);
             entity.HasIndex(c => c.TeacherID);
 
+            // ----- Versions of the content
+            entity.HasMany(c => c.Versions)
+                  .WithOne()
+                  .HasForeignKey(v => v.CourseID)
+                  .OnDelete(DeleteBehavior.Cascade);
+
             // ----- Chapter (Internal Entities)
             entity.HasMany(c => c.Chapters)
                   .WithOne()

@@ -19,6 +19,15 @@ namespace Infrastructure.Persistence.Configurations
 
             entity.Property(e => e.StudentID).IsRequired();
             entity.Property(e => e.CourseID).IsRequired();
+            entity.Property(e => e.CourseVersionID).IsRequired();
+
+            // Versions students are pinned to are never deleted
+            entity.HasOne<Domain.CourseManagement.Entity.CourseVersion>()
+                  .WithMany()
+                  .HasForeignKey(e => e.CourseVersionID)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(e => e.CourseVersionID);
 
             // 1 - 1 with CourseProgress
             entity.HasOne(e => e.CourseProgress)
