@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using Npgsql;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
@@ -178,6 +179,9 @@ namespace API.Extensions
                 .WithTracing(tracing => tracing
                     .AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation()
+                    // One span per SQL command, and one per request handled by the mediator: a slow request shows where it waited
+                    .AddNpgsql()
+                    .AddSource(Application.Dispatching.Mediator.ActivitySourceName)
                     .AddOtlpExporter(o => o.Endpoint = otlpEndpoint))
                 .WithMetrics(metrics => metrics
                     .AddMeter(Application.Common.PlatformMetrics.MeterName)

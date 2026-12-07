@@ -1,6 +1,6 @@
 using Asp.Versioning;
 using API.Models.Statistics;
-using MediatR;
+using Mediation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Application.Features.Statistics.Queries.GetSummaryStatistics;

@@ -22,6 +22,9 @@ namespace API.Middlewares
 
             context.Response.Headers[HeaderName] = correlationId;
 
+            // Searchable in the trace backend too, next to the TraceId that the logs already carry
+            System.Diagnostics.Activity.Current?.SetTag("correlation.id", correlationId);
+
             using (LogContext.PushProperty("CorrelationId", correlationId))
             {
                 await _next(context);

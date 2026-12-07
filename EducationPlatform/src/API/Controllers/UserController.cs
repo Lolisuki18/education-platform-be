@@ -5,7 +5,7 @@ using API.Models.Users;
 using Application.Features.Users.Commands;
 using Application.Features.Users.Queries;
 using Application.Results;
-using MediatR;
+using Mediation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
