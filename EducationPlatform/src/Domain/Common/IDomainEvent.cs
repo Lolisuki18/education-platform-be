@@ -1,4 +1,4 @@
-using MediatR;
+using Mediation;
 
 namespace Domain.Common
 {

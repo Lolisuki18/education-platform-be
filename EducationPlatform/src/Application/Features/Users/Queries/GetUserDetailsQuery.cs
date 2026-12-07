@@ -5,7 +5,7 @@ using Application.Mapping;
 using Domain.Common.Interfaces;
 using Domain.EnrollmentManagement.Aggregate;
 using Domain.IdentityManagement.Aggregate;
-using MediatR;
+using Mediation;
 
 
 namespace Application.Features.Users.Queries

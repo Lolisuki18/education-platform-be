@@ -9,7 +9,7 @@ using Application.Mapping;
 using Domain.Common.Interfaces;
 using Domain.IdentityManagement.Aggregate;
 using Domain.IdentityManagement.Enum;
-using MediatR;
+using Mediation;
 
 namespace Application.Features.Users.Queries
 {

@@ -1,7 +1,7 @@
 using Application.Exceptions;
 using Application.Interface;
 using Application.Results;
-using MediatR;
+using Mediation;
 
 namespace Application.Features.Users.Queries
 {
