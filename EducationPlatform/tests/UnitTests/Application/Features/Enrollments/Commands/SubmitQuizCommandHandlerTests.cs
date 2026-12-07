@@ -59,7 +59,7 @@ namespace UnitTests.Application.Features.Enrollments.Commands
             _mockCurrentUser.Setup(u => u.Id).Returns(studentId);
 
             _mockEnrollmentRepository
-                .Setup(r => r.GetEnrollmentForUpdate(enrollmentId))
+                .Setup(r => r.GetByIdAsync(enrollmentId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync((Enrollment?)null);
 
             var command = new SubmitQuizCommand { EnrollmentID = enrollmentId };
@@ -84,7 +84,7 @@ namespace UnitTests.Application.Features.Enrollments.Commands
             var enrollment = new Enrollment(enrollmentId, ownerId, Guid.NewGuid(), DateTime.UtcNow);
 
             _mockEnrollmentRepository
-                .Setup(r => r.GetEnrollmentForUpdate(enrollmentId))
+                .Setup(r => r.GetByIdAsync(enrollmentId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(enrollment);
 
             var command = new SubmitQuizCommand { EnrollmentID = enrollmentId };
@@ -113,7 +113,7 @@ namespace UnitTests.Application.Features.Enrollments.Commands
             var enrollment = new Enrollment(enrollmentId, studentId, Guid.NewGuid(), DateTime.UtcNow);
 
             _mockEnrollmentRepository
-                .Setup(r => r.GetEnrollmentForUpdate(enrollmentId))
+                .Setup(r => r.GetByIdAsync(enrollmentId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(enrollment);
 
             _mockEnrollmentRepository

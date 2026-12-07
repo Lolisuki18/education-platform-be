@@ -18,6 +18,9 @@ namespace Infrastructure.Persistence.Configurations
             entity.Property(qp => qp.QuizID).IsRequired();
             entity.Property(qp => qp.LessonProgressID).IsRequired();
 
+            entity.HasIndex(qp => new { qp.LessonProgressID, qp.QuizID })
+                  .IsUnique();
+
             entity.HasOne(lp => lp.Quiz)
                   .WithMany()
                   .HasForeignKey(lp => lp.QuizID)
