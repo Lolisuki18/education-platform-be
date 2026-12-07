@@ -83,6 +83,29 @@ namespace Application.Features.Courses.Queries.GetCourseDetail
             //  5. Map to DTO 
             var dto = _mapper.Map<CourseDetailDTO>(course);
 
+            // The chapters of the course are those of one version: the teacher sees the one being worked on, an
+            // administrator the one waiting for review, and either may ask for another by its id
+            if (canViewChapters)
+            {
+                var versions = course.Versions.OrderByDescending(v => v.Number).ToList();
+                var viewing = request.VersionID.HasValue
+                    ? versions.FirstOrDefault(v => v.CourseVersionID == request.VersionID.Value)
+                        ?? throw new NotFoundException($"Version {request.VersionID} of the course is not found")
+                    : (isAdmin
+                        ? versions.FirstOrDefault(v => v.Status == CourseVersionStatus.InReview) ?? course.LiveVersion
+                        : course.WorkingVersion ?? course.LiveVersion)
+                      ?? versions.FirstOrDefault();
+
+                dto.Chapters = viewing == null
+                    ? new List<ChapterDTO>()
+                    : dto.Chapters.Where(c => c.CourseVersionID == viewing.CourseVersionID).ToList();
+                dto.ViewingVersionID = viewing?.CourseVersionID;
+            }
+            else
+            {
+                dto.Versions = new List<CourseVersionDTO>();
+            }
+
             // 6. Apply visibility rules on DTO 
             // Students and anonymous users cannot see course content (only metadata)
             if (role == Role.Student || role == null)

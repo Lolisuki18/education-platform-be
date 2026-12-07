@@ -82,3 +82,4 @@ sha256-*
 .env
 
 .env.prod
+docs/

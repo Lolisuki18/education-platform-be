@@ -78,7 +78,10 @@ namespace Application.Features.Courses.Queries.GetCoursesPaged
 
                 if (Enum.TryParse<CourseStatus>(statusStr, true, out var statusEnum))
                 {
-                    query = query.Where(c => c.Status == statusEnum);
+                    // A published course whose new version waits for a review is part of the review queue too
+                    query = statusEnum == CourseStatus.InReview
+                        ? query.Where(c => c.Status == statusEnum || c.Versions.Any(v => v.Status == CourseVersionStatus.InReview))
+                        : query.Where(c => c.Status == statusEnum);
                 }
             }
 
