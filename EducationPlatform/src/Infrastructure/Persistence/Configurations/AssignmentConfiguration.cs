@@ -11,6 +11,9 @@ namespace Infrastructure.Persistence.Configurations
         {
             entity.HasKey(a => a.AssignmentID);
 
+            // Ids are chosen by the domain, so a new child added to a tracked parent is inserted, not mistaken for an existing row
+            entity.Property(a => a.AssignmentID).ValueGeneratedNever();
+
             entity.Property(a => a.Title).IsRequired().HasMaxLength(200);
             entity.Property(a => a.Description).HasMaxLength(2000);
             entity.Property(a => a.MaxScore).IsRequired();

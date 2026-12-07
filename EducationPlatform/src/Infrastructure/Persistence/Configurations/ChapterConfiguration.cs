@@ -12,6 +12,9 @@ namespace Infrastructure.Persistence.Configurations
         {
             entity.HasKey(c => c.ChapterID);
 
+            // Ids are chosen by the domain, so a new child added to a tracked parent is inserted, not mistaken for an existing row
+            entity.Property(c => c.ChapterID).ValueGeneratedNever();
+
             entity.Property(c => c.Title)
                   .IsRequired()
                   .HasMaxLength(200);
@@ -26,6 +29,15 @@ namespace Infrastructure.Persistence.Configurations
             entity.Property(c => c.AdminNote);
 
             entity.Property(c => c.CourseID).IsRequired();
+            entity.Property(c => c.CourseVersionID).IsRequired();
+            entity.Property(c => c.SourceChapterID);
+
+            entity.HasOne<CourseVersion>()
+                  .WithMany()
+                  .HasForeignKey(c => c.CourseVersionID)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(c => c.CourseVersionID);
 
             // ----- Lesson (Internal Entities)
             entity.HasMany(c => c.Lessons)
