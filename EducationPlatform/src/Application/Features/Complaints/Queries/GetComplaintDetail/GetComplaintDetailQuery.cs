@@ -1,5 +1,5 @@
 using Application.Results;
-using MediatR;
+using Mediation;
 
 namespace Application.Features.Complaints.Queries.GetComplaintDetail
 {

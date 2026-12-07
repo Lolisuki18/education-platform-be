@@ -2,7 +2,7 @@ using Application.Exceptions;
 using Application.Features.Complaints.Commands.ReviewComplaint;
 using Domain.CourseManagement.Aggregate;
 using Domain.Common.Interfaces;
-using MediatR;
+using Mediation;
 using Application.Interface;
 
 namespace Application.Features.Complaints.Commands.ReviewComplaint

@@ -3,7 +3,7 @@ using Domain.CourseManagement.Events;
 using Domain.Common.Interfaces;
 using Domain.EnrollmentManagement.Aggregate;
 using Domain.OrderManagement.Aggregate;
-using MediatR;
+using Mediation;
 
 namespace Application.Features.Complaints.EventHandlers
 {
