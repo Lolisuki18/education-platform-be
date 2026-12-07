@@ -2,7 +2,7 @@ using Application.Exceptions;
 using Application.Interface;
 using Domain.Common.Interfaces;
 using Domain.OrderManagement.Aggregate;
-using MediatR;
+using Mediation;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Threading;

@@ -1,6 +1,6 @@
 using Application.Results;
 using Domain.CourseManagement.Enum;
-using MediatR;
+using Mediation;
 
 namespace Application.Features.Complaints.Queries.GetComplaints
 {

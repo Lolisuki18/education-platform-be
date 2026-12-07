@@ -3,7 +3,7 @@ using Application.Mapping;
 using Domain.Common.Interfaces;
 using Domain.CourseManagement.Aggregate;
 using Domain.IdentityManagement.Enum;
-using MediatR;
+using Mediation;
 using Application.Interface;
 
 namespace Application.Features.Complaints.Queries.GetComplaints
