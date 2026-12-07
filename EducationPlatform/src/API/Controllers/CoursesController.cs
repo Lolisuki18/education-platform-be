@@ -21,7 +21,7 @@ using Application.Options;
 using API.Extensions;
 using Microsoft.AspNetCore.SignalR;
 using API.Hubs;
-using MediatR;
+using Mediation;
 
 namespace API.Controllers
 {

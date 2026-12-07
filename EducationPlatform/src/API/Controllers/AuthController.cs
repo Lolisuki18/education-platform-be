@@ -6,7 +6,7 @@ using API.Helpers;
 using API.Hubs;
 using API.Models.Auth;
 using API.Models.Common;
-using MediatR;
+using Mediation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;

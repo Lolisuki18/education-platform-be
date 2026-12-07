@@ -3,7 +3,7 @@ using Application.Results;
 using API.Models.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using MediatR;
+using Mediation;
 using Application.Features.Enrollments.Queries.GetEnrollmentDetail;
 using Application.Features.Enrollments.Commands;
 using Application.Features.Enrollments.Queries;

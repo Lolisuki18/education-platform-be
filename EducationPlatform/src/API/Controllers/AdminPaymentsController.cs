@@ -5,7 +5,7 @@ using Application.Features.Orders.Commands.ResolveDuplicatePayment;
 using Application.Features.Orders.Queries.GetDuplicatePayments;
 using Application.Results;
 using Domain.OrderManagement.Enum;
-using MediatR;
+using Mediation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

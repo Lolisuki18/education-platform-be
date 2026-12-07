@@ -13,7 +13,7 @@ using Application.Features.Coupons.Commands.UpdateCoupon;
 using Application.Features.Coupons.Commands.UpdateCouponStatus;
 using Application.Results;
 using Domain.OrderManagement.Enum;
-using MediatR;
+using Mediation;
 using Microsoft.AspNetCore.Authorization;
 using API.Extensions;
 using Microsoft.AspNetCore.Mvc;
