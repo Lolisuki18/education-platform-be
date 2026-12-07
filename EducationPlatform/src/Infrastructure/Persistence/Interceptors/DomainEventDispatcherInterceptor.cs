@@ -1,5 +1,5 @@
 using Domain.Common;
-using MediatR;
+using Mediation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using System.Linq;

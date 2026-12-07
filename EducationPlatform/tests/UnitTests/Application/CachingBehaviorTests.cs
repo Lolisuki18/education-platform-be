@@ -5,7 +5,7 @@ using Application.Common.Behaviors;
 using Application.Interface;
 using Application.Options;
 using FluentAssertions;
-using MediatR;
+using Mediation;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using Moq;

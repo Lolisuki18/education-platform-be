@@ -1,5 +1,5 @@
 using Application.Features.Orders.Commands.CancelExpiredOrders;
-using MediatR;
+using Mediation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;

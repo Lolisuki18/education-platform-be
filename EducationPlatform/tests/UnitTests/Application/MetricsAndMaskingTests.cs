@@ -15,7 +15,7 @@ using Domain.OrderManagement.Aggregate;
 using Domain.OrderManagement.ValueObject;
 using FluentAssertions;
 using Infrastructure.Services;
-using MediatR;
+using Mediation;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;

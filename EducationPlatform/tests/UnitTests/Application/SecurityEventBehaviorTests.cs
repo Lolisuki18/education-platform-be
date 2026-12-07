@@ -8,7 +8,7 @@ using Application.Features.Identity.Commands.Logout;
 using Application.Features.Users.Queries;
 using Application.Interface;
 using FluentAssertions;
-using MediatR;
+using Mediation;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Xunit;
