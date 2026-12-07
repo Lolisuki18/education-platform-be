@@ -13,6 +13,7 @@ namespace Domain.CourseManagement.Aggregate
         #region Attributes
         private readonly List<ViolatedPolicy> violatedPolicies = new();
         private readonly List<Chapter> chapters = new();
+        private readonly List<CourseVersion> versions = new();
         #endregion
 
         #region Properties
@@ -43,10 +44,25 @@ namespace Domain.CourseManagement.Aggregate
             get { return violatedPolicies.AsReadOnly(); }
         }
 
+        /// <summary>The chapters of every version of the course; use <see cref="ChaptersOf"/> to get those of one.</summary>
         public IReadOnlyCollection<Chapter> Chapters
         {
             get { return chapters.AsReadOnly(); }
         }
+
+        public IReadOnlyCollection<CourseVersion> Versions
+        {
+            get { return versions.AsReadOnly(); }
+        }
+
+        /// <summary>The version new students get (needs <see cref="Versions"/> to be loaded).</summary>
+        public CourseVersion? LiveVersion => versions.FirstOrDefault(v => v.Status == CourseVersionStatus.Published);
+
+        /// <summary>The version the teacher can still change or that waits for a review, if there is one.</summary>
+        public CourseVersion? WorkingVersion => versions.FirstOrDefault(v => v.IsOpen);
+
+        public IEnumerable<Chapter> ChaptersOf(Guid courseVersionId) =>
+            chapters.Where(c => c.CourseVersionID == courseVersionId);
         #endregion
 
         // EF Core calls this constructor and then fills the properties
@@ -100,20 +116,67 @@ namespace Domain.CourseManagement.Aggregate
             SubjectID = subjectId;
             CreatedAt = createdAt ?? DateTime.UtcNow;
 
+            // A new course is submitted right away: its first version is the one the administrators review
+            versions.Add(new CourseVersion(Guid.NewGuid(), CourseID, 1, CourseVersionStatus.InReview, CreatedAt));
+
             AddDomainEvent(new Events.CourseCreatedEvent(CourseID, Title));
         }
 
-        /// <summary>The teacher asks for a rejected course to be reviewed again.</summary>
+        /// <summary>
+        /// Starts a new version as a copy of the latest one that was published, for the teacher to change without touching
+        /// what students are learning from. A course has at most one version being worked on.
+        /// </summary>
+        public CourseVersion StartDraft(Guid teacherId)
+        {
+            if (teacherId != TeacherID)
+                throw new DomainException("Only the teacher of the course can start a new version");
+
+            if (WorkingVersion != null)
+                throw new DomainException("The course already has a version being worked on");
+
+            var basis = versions.Where(v => v.PublishedAt != null).OrderByDescending(v => v.Number).FirstOrDefault()
+                ?? throw new DomainException("A new version can only be started from a course that has been published");
+
+            var draft = new CourseVersion(Guid.NewGuid(), CourseID, versions.Max(v => v.Number) + 1, CourseVersionStatus.Draft, DateTime.UtcNow);
+            versions.Add(draft);
+
+            foreach (var chapter in ChaptersOf(basis.CourseVersionID).ToList())
+            {
+                chapters.Add(chapter.CloneFor(draft.CourseVersionID));
+            }
+
+            return draft;
+        }
+
+        /// <summary>The teacher sends the draft to the administrators.</summary>
+        public void SubmitDraft(Guid teacherId)
+        {
+            if (teacherId != TeacherID)
+                throw new DomainException("Only the teacher of the course can submit a new version");
+
+            var draft = versions.FirstOrDefault(v => v.Status == CourseVersionStatus.Draft)
+                ?? throw new DomainException("The course has no draft to submit");
+
+            if (!ChaptersOf(draft.CourseVersionID).Any())
+                throw new DomainException("A version needs at least one chapter");
+
+            draft.Submit(DateTime.UtcNow);
+            SyncStatus();
+            AddDomainEvent(new Events.CourseVersionSubmittedEvent(CourseID, Title, draft.Number));
+        }
+
+        /// <summary>The teacher asks for a rejected version to be reviewed again.</summary>
         public void Resubmit(Guid teacherId)
         {
             if (teacherId != TeacherID)
                 throw new DomainException("Only the teacher of the course can submit it again");
 
-            if (Status != CourseStatus.Rejected)
-                throw new DomainException("Only a rejected course can be submitted again");
+            var rejected = versions.Where(v => v.Status == CourseVersionStatus.Rejected).OrderByDescending(v => v.Number).FirstOrDefault()
+                ?? throw new DomainException("Only a rejected course can be submitted again");
 
-            Status = CourseStatus.InReview;
+            rejected.Submit(DateTime.UtcNow);
             RejectedAt = null;
+            SyncStatus();
             AddDomainEvent(new Events.CourseResubmittedEvent(CourseID, Title));
         }
 
@@ -130,12 +193,16 @@ namespace Domain.CourseManagement.Aggregate
             if (string.IsNullOrWhiteSpace(title))
                 throw new DomainException("Chapter title is required");
 
+            var version = WorkingVersion
+                ?? throw new DomainException("The course has no version open for editing");
+
             var chapter = new Chapter(
                 Guid.NewGuid(),
                 description,
                 title.Trim(),
                 order,
-                CourseID
+                CourseID,
+                version.CourseVersionID
             );
 
             chapters.Add(chapter);
@@ -156,20 +223,24 @@ namespace Domain.CourseManagement.Aggregate
                 throw new DomainException(
                     "A violated chapter must be associated with at least one violated policy.");
 
+            // The version waiting for a review; with none waiting the administrator is judging the one that is live
+            var target = ReviewTarget
+                ?? throw new DomainException("The course has no version to review");
+
             AdminNote = adminNote;
 
-            // Reset all chapters
-            foreach (var chapter in chapters)
+            // Only the chapters of the reviewed version are marked: the others belong to versions students may be learning from
+            var reviewedChapters = ChaptersOf(target.CourseVersionID).ToList();
+            foreach (var chapter in reviewedChapters)
             {
                 chapter.NoteAsNonViolated();
             }
 
-            // Mark violated chapters
             if (hasViolatedChapters)
             {
                 foreach (var (chapterId, note) in violatedChapterNotes!)
                 {
-                    var chapter = chapters.FirstOrDefault(l => l.ChapterID == chapterId)
+                    var chapter = reviewedChapters.FirstOrDefault(l => l.ChapterID == chapterId)
                                  ?? throw new DomainException(
                                      $"Violated chapter with ID: {chapterId} is not found");
 
@@ -180,8 +251,7 @@ namespace Domain.CourseManagement.Aggregate
             // Clear existing violated policies
             violatedPolicies.Clear();
 
-            // Add new violated policies if any
-
+            var now = DateTime.UtcNow;
             if (hasViolatedPolicies)
             {
                 foreach (var policyId in violatedPolicyIds!.Distinct())
@@ -189,19 +259,25 @@ namespace Domain.CourseManagement.Aggregate
                     violatedPolicies.Add(new ViolatedPolicy(Guid.NewGuid(), policyId, CourseID));
                 }
 
-                RejectedAt = DateTime.UtcNow;
-                Status = CourseStatus.Rejected;
+                target.Reject(now, adminNote);
+                RejectedAt = now;
             }
             else
             {
-                PublishedAt = DateTime.UtcNow;
-                Status = CourseStatus.Published;
+                PublishVersion(target, now, adminNote);
             }
-            AddDomainEvent(new Events.CourseReviewedEvent(CourseID, Title, Status, adminId, TeacherID));
+
+            SyncStatus();
+
+            // The teacher is told how this review went, which is not always what the course looks like now
+            // (a rejected new version leaves the published one on sale)
+            var outcome = target.Status == CourseVersionStatus.Published ? CourseStatus.Published : CourseStatus.Rejected;
+            AddDomainEvent(new Events.CourseReviewedEvent(CourseID, Title, outcome, adminId, TeacherID));
 
             return violatedPolicies;
         }
 
+        /// <summary>A complaint took the course down: the version that is on sale (or waiting for review) is rejected.</summary>
         public void RejectByComplaint(string adminNote)
         {
             if (string.IsNullOrWhiteSpace(adminNote))
@@ -209,28 +285,75 @@ namespace Domain.CourseManagement.Aggregate
 
             AdminNote = adminNote;
 
-            foreach (var chapter in chapters)
+            var target = LiveVersion ?? WorkingVersion;
+            if (target != null)
             {
-                chapter.NoteAsNonViolated();
+                foreach (var chapter in ChaptersOf(target.CourseVersionID))
+                {
+                    chapter.NoteAsNonViolated();
+                }
             }
 
             violatedPolicies.Clear();
 
-            Status = CourseStatus.Rejected;
-            RejectedAt = DateTime.UtcNow;
+            var now = DateTime.UtcNow;
+            target?.Reject(now, adminNote);
+            RejectedAt = now;
+            SyncStatus();
         }
 
         public void MarkAsPublished(DateTime publishedAt)
         {
-            Status = CourseStatus.Published;
-            PublishedAt = publishedAt;
+            var target = ReviewTarget
+                ?? throw new DomainException("The course has no version to publish");
+
+            PublishVersion(target, publishedAt, null);
+            SyncStatus();
         }
 
         public void MarkAsRejected(DateTime rejectedAt, string note)
         {
-            Status = CourseStatus.Rejected;
-            RejectedAt = rejectedAt;
+            var target = ReviewTarget;
+            target?.Reject(rejectedAt, note);
             AdminNote = note;
+            RejectedAt = rejectedAt;
+            SyncStatus();
+        }
+
+        /// <summary>Makes a version the one new students get; the version it replaces stays for those already learning from it.</summary>
+        private void PublishVersion(CourseVersion version, DateTime at, string? adminNote)
+        {
+            var previous = LiveVersion;
+            if (previous != null && previous != version)
+                previous.Supersede();
+
+            version.Publish(at, adminNote);
+            PublishedAt = at;
+        }
+
+        /// <summary>The version an administrator reviews: the one waiting for it, otherwise the one on sale.</summary>
+        private CourseVersion? ReviewTarget =>
+            versions.Where(v => v.Status == CourseVersionStatus.InReview).OrderByDescending(v => v.Number).FirstOrDefault()
+            ?? LiveVersion;
+
+        /// <summary>
+        /// <see cref="Status"/> is what the catalogue filters on: a course is on sale while one of its versions is published,
+        /// otherwise it shows how its latest version stands.
+        /// </summary>
+        private void SyncStatus()
+        {
+            if (versions.Count == 0)
+                return;
+
+            if (LiveVersion != null)
+            {
+                Status = CourseStatus.Published;
+                return;
+            }
+
+            // A draft is the teacher's own work and says nothing about the course: look at the latest version that was submitted
+            var latest = versions.Where(v => v.Status != CourseVersionStatus.Draft).OrderByDescending(v => v.Number).FirstOrDefault();
+            Status = latest?.Status == CourseVersionStatus.Rejected ? CourseStatus.Rejected : CourseStatus.InReview;
         }
         #endregion
     }

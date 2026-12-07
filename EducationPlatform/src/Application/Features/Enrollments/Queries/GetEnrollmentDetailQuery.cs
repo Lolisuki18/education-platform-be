@@ -53,6 +53,13 @@ namespace Application.Features.Enrollments.Queries.GetEnrollmentDetail
 
             var dto = _mapper.Map<EnrollmentDetailDTO>(enrollment);
 
+            // The student learns from the version they enrolled on, not from whatever was published since
+            if (dto.Course != null)
+            {
+                dto.Course.Chapters = dto.Course.Chapters.Where(c => c.CourseVersionID == enrollment.CourseVersionID).ToList();
+                dto.Course.ViewingVersionID = enrollment.CourseVersionID;
+            }
+
             // The answers must not travel to the student: they are in every copy of the course the DTO carries
             dto.HideCorrectAnswers();
 

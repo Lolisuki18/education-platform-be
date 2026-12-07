@@ -26,7 +26,7 @@ namespace Application.Features.Courses.ReviewCourse
             // ---------- 1. Load the Aggregate ----------
             var course = await _unitOfWork
                 .GetRepository<ICourseRepository>()
-                .GetCourseDetailByID(request.CourseID, cancellationToken);
+                .GetCourseForReview(request.CourseID, cancellationToken);
 
             if (course == null)
                 throw new NotFoundException($"Course with ID: {request.CourseID} is not found");
@@ -44,13 +44,8 @@ namespace Application.Features.Courses.ReviewCourse
                 _currentUser.Id.Value);
 
             // ---------- 4. Persist ----------
+            // The course was loaded with tracking: its versions, chapters and violated policies are saved as they are
             await _unitOfWork.BeginTransactionAsync();
-
-            await _unitOfWork.GetRepository<ICourseRepository>()
-                       .UpdateAsync(course.CourseID, course, cancellationToken);
-
-            await _unitOfWork.GetRepository<ICourseRepository>()
-                       .ReplaceViolatedPolicies(course.CourseID, violatedPolicies, cancellationToken);
 
             await _unitOfWork.CommitAsync(_currentUser.Id.Value.ToString());
         }

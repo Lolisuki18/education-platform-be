@@ -42,6 +42,24 @@ namespace Application.Results
         public SubjectDTO Subject { get; set; } = new SubjectDTO();
         public List<ViolatedPolicyDTO> ViolatedPolicies { get; set; } = new List<ViolatedPolicyDTO>();
         public List<ChapterDTO> Chapters { get; set; } = new List<ChapterDTO>();
+
+        /// <summary>The version whose chapters are in <see cref="Chapters"/>.</summary>
+        public Guid? ViewingVersionID { get; set; }
+
+        /// <summary>Every version of the content; only the teacher of the course and administrators get the list.</summary>
+        public List<CourseVersionDTO> Versions { get; set; } = new List<CourseVersionDTO>();
+    }
+
+    public class CourseVersionDTO
+    {
+        public Guid CourseVersionID { get; set; }
+        public int Number { get; set; }
+        public string Status { get; set; } = string.Empty;
+        public string? AdminNote { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public DateTime? SubmittedAt { get; set; }
+        public DateTime? RejectedAt { get; set; }
+        public DateTime? PublishedAt { get; set; }
     }
 
     public class ComplaintDTO
@@ -94,6 +112,9 @@ namespace Application.Results
         public bool IsViolated { get; set; }
         public string? AdminNote { get; set; }
         public Guid CourseID { get; set; }
+
+        /// <summary>The version of the course this chapter belongs to.</summary>
+        public Guid CourseVersionID { get; set; }
         public List<LessonDTO> Lessons { get; set; } = new List<LessonDTO>();
     }
 
