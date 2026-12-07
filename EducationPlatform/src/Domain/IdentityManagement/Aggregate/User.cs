@@ -78,7 +78,7 @@ namespace Domain.IdentityManagement.Aggregate
                     "Invalid role");
 
             UserID = userId;
-            Email = email;
+            Email = email.Trim().ToLowerInvariant();
             Password = Password.Create(plainPassword);
             Phone = phone;
             Name = name;

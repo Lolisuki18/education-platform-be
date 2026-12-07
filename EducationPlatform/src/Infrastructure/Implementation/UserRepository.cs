@@ -21,9 +21,11 @@ namespace Infrastructure.Implementation
         #region Methods
         public async Task<User?> GetUserByEmail(string email, CancellationToken cancellationToken = default)
         {
+            // Addresses are stored in lower case; older rows may still have capitals, so compare without case
+            var normalized = email.Trim().ToLowerInvariant();
             return await context.Users
                 .Include(u => u.RefreshSessions)
-                .FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
+                .FirstOrDefaultAsync(u => u.Email.ToLower() == normalized, cancellationToken);
         }
 
         public async Task<User?> GetUserByPhone(string phone, CancellationToken cancellationToken = default)
