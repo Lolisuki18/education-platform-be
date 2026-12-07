@@ -1,5 +1,5 @@
 using Application.Results;
-using MediatR;
+using Mediation;
 using Application.Interface;
 using Application.Mapping;
 using Microsoft.EntityFrameworkCore;

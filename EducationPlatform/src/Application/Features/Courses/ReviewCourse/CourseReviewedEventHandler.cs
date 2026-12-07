@@ -1,7 +1,7 @@
 using Domain.Common.Interfaces;
 using Domain.CourseManagement.Enum;
 using Domain.CourseManagement.Events;
-using MediatR;
+using Mediation;
 using Microsoft.Extensions.Logging;
 
 namespace Application.Features.Courses.ReviewCourse

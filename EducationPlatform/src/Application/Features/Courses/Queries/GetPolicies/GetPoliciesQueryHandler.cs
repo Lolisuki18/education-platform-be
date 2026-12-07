@@ -2,7 +2,7 @@ using Application.Results;
 using Application.Mapping;
 using Domain.Common.Interfaces;
 using Domain.CourseManagement.Aggregate;
-using MediatR;
+using Mediation;
 
 namespace Application.Features.Courses.Queries.GetPolicies
 {
