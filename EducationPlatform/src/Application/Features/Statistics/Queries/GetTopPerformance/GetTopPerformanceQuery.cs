@@ -1,5 +1,5 @@
 using Application.Results;
-using MediatR;
+using Mediation;
 using Domain.Common.Interfaces;
 using Domain.EnrollmentManagement.Aggregate;
 using Domain.OrderManagement.Aggregate;

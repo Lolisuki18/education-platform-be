@@ -2,7 +2,7 @@ using Application.Features.Academic.Queries.GetGrades;
 using Application.Features.Academic.Queries.GetSubjects;
 using Application.Features.Statistics.Queries.GetSummaryStatistic;
 using Application.Results;
-using MediatR;
+using Mediation;
 using Application.Interface;
 using Application.Mapping;
 using Microsoft.EntityFrameworkCore;
