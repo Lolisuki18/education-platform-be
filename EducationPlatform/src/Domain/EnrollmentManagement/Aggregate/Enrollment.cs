@@ -19,6 +19,12 @@ namespace Domain.EnrollmentManagement.Aggregate
         public Guid StudentID { get; private set; }
         public Guid CourseID { get; private set; }
 
+        /// <summary>
+        /// The version of the course the student enrolled on and keeps learning from, whatever is published later.
+        /// It is filled in when the enrollment is saved (see EnrollmentVersionPinInterceptor).
+        /// </summary>
+        public Guid CourseVersionID { get; private set; }
+
         public CourseProgress CourseProgress { get; private set; } = null!;
         public Course Course { get; private set; } = null!;
         #endregion

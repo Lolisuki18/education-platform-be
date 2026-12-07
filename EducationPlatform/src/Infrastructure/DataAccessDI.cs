@@ -54,12 +54,14 @@ namespace Infrastructure
                 .Bind(configuration.GetSection(Application.Options.UploadOptions.SectionName));
 
             services.AddScoped<Infrastructure.Persistence.Interceptors.DomainEventDispatcherInterceptor>();
+            services.AddSingleton<Infrastructure.Persistence.Interceptors.EnrollmentVersionPinInterceptor>();
 
             services.AddDbContext<EducationPlatformDBContext>((sp, options) =>
             {
                 var interceptor = sp.GetRequiredService<Infrastructure.Persistence.Interceptors.DomainEventDispatcherInterceptor>();
                 options.UseNpgsql(connectionString)
-                       .AddInterceptors(interceptor)
+                       // The dispatcher goes first: the handlers of the events it raises may add the enrollments to pin
+                       .AddInterceptors(interceptor, sp.GetRequiredService<Infrastructure.Persistence.Interceptors.EnrollmentVersionPinInterceptor>())
                        .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
             });
 

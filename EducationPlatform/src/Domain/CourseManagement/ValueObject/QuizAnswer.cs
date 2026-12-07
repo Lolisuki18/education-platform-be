@@ -43,6 +43,18 @@ namespace Domain.CourseManagement.ValueObject
         {
             return new QuizAnswer(QuizType.TrueFalse, new[] { value.ToString() });
         }
+
+        /// <summary>A separate instance with the same content: an owned value cannot be shared between two quizzes.</summary>
+        public QuizAnswer Copy()
+        {
+            return Type switch
+            {
+                QuizType.TrueFalse => TrueFalse(bool.Parse(CorrectAnswers.First())),
+                QuizType.SingleChoice => SingleChoice(CorrectAnswers.First(), Options),
+                QuizType.MultipleChoice => MultipleChoice(CorrectAnswers, Options),
+                _ => throw new DomainException("Unsupported quiz type")
+            };
+        }
     }
 }
 

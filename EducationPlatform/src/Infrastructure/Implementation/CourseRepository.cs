@@ -15,6 +15,41 @@ namespace Infrastructure.Implementation
     {
         public CourseRepository(EducationPlatformDBContext context) : base(context) { }
 
+        /// <summary>A course is always handled together with its versions: its status follows them.</summary>
+        public override async Task<Course?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            return await context.Courses
+                .Include(c => c.Versions)
+                .FirstOrDefaultAsync(c => c.CourseID == id, cancellationToken);
+        }
+
+        public async Task<Course?> GetCourseForEditing(Guid courseId, CancellationToken cancellationToken = default)
+        {
+            return await context.Courses
+                .AsSplitQuery()
+                .Include(c => c.Versions)
+                .Include(c => c.Chapters)
+                    .ThenInclude(ch => ch.Lessons)
+                        .ThenInclude(l => l.Quizzes)
+                .Include(c => c.Chapters)
+                    .ThenInclude(ch => ch.Lessons)
+                        .ThenInclude(l => l.Materials)
+                .Include(c => c.Chapters)
+                    .ThenInclude(ch => ch.Lessons)
+                        .ThenInclude(l => l.Assignments)
+                .FirstOrDefaultAsync(c => c.CourseID == courseId, cancellationToken);
+        }
+
+        public async Task<Course?> GetCourseForReview(Guid courseId, CancellationToken cancellationToken = default)
+        {
+            return await context.Courses
+                .AsSplitQuery()
+                .Include(c => c.Versions)
+                .Include(c => c.Chapters)
+                .Include(c => c.ViolatedPolicies)
+                .FirstOrDefaultAsync(c => c.CourseID == courseId, cancellationToken);
+        }
+
         public async Task<IEnumerable<Course>> GetAllCourses(
             string? title,
             decimal? price,
@@ -130,6 +165,7 @@ namespace Infrastructure.Implementation
                 .Include(c => c.Teacher)
                 .Include(c => c.Grade)
                 .Include(c => c.Subject)
+                .Include(c => c.Versions)
                 .Include(c => c.ViolatedPolicies)
                     .ThenInclude(vp => vp.Policy)
                         .ThenInclude(p => p.PolicyRules)

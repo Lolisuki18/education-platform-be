@@ -200,13 +200,14 @@ namespace Infrastructure.Implementation
                 context.CourseProgresses.Add(cp);
             }
 
-            return (enrollment, cp, await LoadStructureAsync(enrollment.CourseID, cancellationToken));
+            return (enrollment, cp, await LoadStructureAsync(enrollment.CourseVersionID, cancellationToken));
         }
 
-        private async Task<CourseStructure> LoadStructureAsync(Guid courseId, CancellationToken cancellationToken)
+        /// <summary>The structure of the version the student is pinned to: later versions do not change what they have to finish.</summary>
+        private async Task<CourseStructure> LoadStructureAsync(Guid courseVersionId, CancellationToken cancellationToken)
         {
             var chapterIds = await context.Chapters.AsNoTracking()
-                .Where(c => c.CourseID == courseId)
+                .Where(c => c.CourseVersionID == courseVersionId)
                 .Select(c => c.ChapterID)
                 .ToListAsync(cancellationToken);
 
