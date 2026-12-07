@@ -33,9 +33,8 @@ namespace Application.Features.Complaints.Commands.CreateComplaint
 
             // 1. Validate enrollment
             var enrollmentRepo = _unitOfWork.GetRepository<IEnrollmentRepository>();
-            var enrollments = await enrollmentRepo.GetStudentEnrollments(studentId, cancellationToken: cancellationToken);
-
-            var isEnrolled = enrollments.Any(e => e.CourseID == request.CourseID);
+            // An existence check: a list of the student's enrollments is paged, and the course may be on page two
+            var isEnrolled = await enrollmentRepo.IsStudentEnrolled(studentId, request.CourseID, cancellationToken);
             if (!isEnrolled)
             {
                 throw new ConflictException("You can only submit complaints for courses you have enrolled in.");

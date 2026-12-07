@@ -33,9 +33,10 @@ namespace Application.Features.Enrollments.Commands
             if (!_currentUser.Id.HasValue)
                 throw new AuthenticateException("User must be authenticated.");
 
+            // Only to know who owns it: the repository loads (and locks) what it needs when it records the answer
             var enrollment = await _unitOfWork
                 .GetRepository<IEnrollmentRepository>()
-                .GetEnrollmentForUpdate(request.EnrollmentID, cancellationToken);
+                .GetByIdAsync(request.EnrollmentID, cancellationToken);
 
             if (enrollment == null)
                 throw new NotFoundException("Enrollment not found");

@@ -53,30 +53,27 @@ namespace Application.Features.Enrollments.Queries.GetEnrollmentDetail
 
             var dto = _mapper.Map<EnrollmentDetailDTO>(enrollment);
 
-            // Logic to hide quiz answers from student view
-            if (dto.CourseProgress?.ChapterProgresses != null)
-            {
-                foreach (var chapter in dto.CourseProgress.ChapterProgresses)
-                {
-                    if (chapter.LessonProgresses == null) continue;
+            // The answers must not travel to the student: they are in every copy of the course the DTO carries
+            dto.HideCorrectAnswers();
 
-                    foreach (var lesson in chapter.LessonProgresses)
-                    {
-                        if (lesson.QuizProgresses == null) continue;
-
-                        foreach (var quizProgress in lesson.QuizProgresses)
-                        {
-                            if (quizProgress.Quiz?.Answer != null)
-                            {
-                                quizProgress.Quiz.Answer.CorrectAnswers = new List<string>();
-                            }
-                        }
-                    }
-                }
-            }
+            FillChapterCompletionRates(dto);
 
             // The caller owns this enrollment (or is an admin), so they may watch: hand out expiring video links
             return dto.ProtectVideos(_mediaUrlSigner);
+        }
+
+        /// <summary>Completed lessons over the lessons the chapter has (not only the ones the student started), 0-100.</summary>
+        private static void FillChapterCompletionRates(EnrollmentDetailDTO dto)
+        {
+            var lessonsPerChapter = (dto.Course?.Chapters ?? new List<ChapterDTO>())
+                .ToDictionary(c => c.ChapterID, c => c.Lessons?.Count ?? 0);
+
+            foreach (var chapter in dto.CourseProgress?.ChapterProgresses ?? new List<ChapterProgressDTO>())
+            {
+                var total = lessonsPerChapter.GetValueOrDefault(chapter.ChapterID);
+                var completed = chapter.LessonProgresses?.Count(l => l.IsCompleted) ?? 0;
+                chapter.CompletionRate = total == 0 ? 0 : Math.Round((decimal)Math.Min(completed, total) * 100 / total, 2);
+            }
         }
     }
 }
