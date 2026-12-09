@@ -295,7 +295,6 @@ namespace Infrastructure.Migrations
             modelBuilder.Entity("Domain.CourseManagement.Entity.Assignment", b =>
                 {
                     b.Property<Guid>("AssignmentID")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<string>("Description")
@@ -324,7 +323,6 @@ namespace Infrastructure.Migrations
             modelBuilder.Entity("Domain.CourseManagement.Entity.Chapter", b =>
                 {
                     b.Property<Guid>("ChapterID")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<string>("AdminNote")
@@ -407,7 +405,6 @@ namespace Infrastructure.Migrations
             modelBuilder.Entity("Domain.CourseManagement.Entity.CourseVersion", b =>
                 {
                     b.Property<Guid>("CourseVersionID")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<string>("AdminNote")
@@ -427,6 +424,12 @@ namespace Infrastructure.Migrations
 
                     b.Property<DateTime?>("RejectedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
@@ -455,7 +458,6 @@ namespace Infrastructure.Migrations
             modelBuilder.Entity("Domain.CourseManagement.Entity.Lesson", b =>
                 {
                     b.Property<Guid>("LessonID")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("ChapterID")
@@ -497,7 +499,6 @@ namespace Infrastructure.Migrations
             modelBuilder.Entity("Domain.CourseManagement.Entity.Material", b =>
                 {
                     b.Property<Guid>("MaterialID")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<string>("Description")
@@ -560,7 +561,6 @@ namespace Infrastructure.Migrations
             modelBuilder.Entity("Domain.CourseManagement.Entity.Quiz", b =>
                 {
                     b.Property<Guid>("QuizID")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("LessonID")
@@ -588,7 +588,6 @@ namespace Infrastructure.Migrations
             modelBuilder.Entity("Domain.CourseManagement.Entity.ViolatedPolicy", b =>
                 {
                     b.Property<Guid>("ViolatedPolicyID")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("CourseID")

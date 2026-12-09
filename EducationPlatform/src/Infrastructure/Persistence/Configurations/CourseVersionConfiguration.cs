@@ -22,6 +22,7 @@ namespace Infrastructure.Persistence.Configurations
             entity.Property(v => v.SubmittedAt);
             entity.Property(v => v.RejectedAt);
             entity.Property(v => v.PublishedAt);
+            entity.Property(v => v.Revision).IsRequired().HasDefaultValue(0).IsConcurrencyToken();
 
             entity.HasIndex(v => new { v.CourseID, v.Number })
                   .IsUnique();
