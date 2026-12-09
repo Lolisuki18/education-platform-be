@@ -92,10 +92,44 @@ namespace Domain.CourseManagement.Entity
         }
 
         #region Methods
+        public void Update(string title, string objectives, string description, string videoUrl)
+        {
+            if (string.IsNullOrWhiteSpace(title))
+                throw new DomainException("Lesson title is required");
+
+            if (string.IsNullOrWhiteSpace(objectives))
+                throw new DomainException("Lesson objectives is required");
+
+            if (string.IsNullOrWhiteSpace(videoUrl))
+                throw new DomainException("Lesson video URL is required");
+
+            if (!Domain.Common.SafeUrl.IsSafe(videoUrl))
+                throw new DomainException("Lesson video URL must be a storage path or an https URL");
+
+            Title = title.Trim();
+            Objectives = objectives.Trim();
+            Description = description?.Trim() ?? string.Empty;
+            VideoUrl = videoUrl.Trim();
+        }
+
+        internal void SetOrder(int order) => Order = order;
+
+        public Quiz? FindQuiz(Guid quizId) => quizzes.FirstOrDefault(q => q.QuizID == quizId);
+
+        public Material? FindMaterial(Guid materialId) => materials.FirstOrDefault(m => m.MaterialID == materialId);
+
+        public Assignment? FindAssignment(Guid assignmentId) => assignments.FirstOrDefault(a => a.AssignmentID == assignmentId);
+
+        public bool RemoveQuiz(Guid quizId) => quizzes.RemoveAll(q => q.QuizID == quizId) > 0;
+
+        public bool RemoveMaterial(Guid materialId) => materials.RemoveAll(m => m.MaterialID == materialId) > 0;
+
+        public bool RemoveAssignment(Guid assignmentId) => assignments.RemoveAll(a => a.AssignmentID == assignmentId) > 0;
+
         /// <summary>A copy for the chapter of a new version, with its quizzes, materials and assignments.</summary>
         internal Lesson CloneFor(Guid chapterId)
         {
-            var copy = new Lesson(Guid.NewGuid(), Title, Objectives, Description, VideoUrl, Order, chapterId) { SourceLessonID = LessonID };
+            var copy = new Lesson(Guid.NewGuid(), Title, Objectives, Description, VideoUrl, Order, chapterId) { SourceLessonID = SourceLessonID ?? LessonID };
             copy.quizzes.AddRange(quizzes.Select(q => q.CloneFor(copy.LessonID)));
             copy.materials.AddRange(materials.Select(m => m.CloneFor(copy.LessonID)));
             copy.assignments.AddRange(assignments.Select(a => a.CloneFor(copy.LessonID)));

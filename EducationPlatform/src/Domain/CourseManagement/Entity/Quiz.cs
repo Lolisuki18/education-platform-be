@@ -52,10 +52,19 @@ namespace Domain.CourseManagement.Entity
         }
 
         #region Methods
+        public void Update(string question, string? note)
+        {
+            if (string.IsNullOrWhiteSpace(question))
+                throw new DomainException("Question is required");
+
+            Question = question.Trim();
+            Note = note?.Trim();
+        }
+
         /// <summary>A copy for the lesson of a new version; it remembers which quiz it was copied from.</summary>
         internal Quiz CloneFor(Guid lessonId)
         {
-            var copy = new Quiz(Guid.NewGuid(), Question, Note, lessonId) { SourceQuizID = QuizID };
+            var copy = new Quiz(Guid.NewGuid(), Question, Note, lessonId) { SourceQuizID = SourceQuizID ?? QuizID };
             copy.Answer = Answer.Copy();
             return copy;
         }

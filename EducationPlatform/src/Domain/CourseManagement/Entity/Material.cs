@@ -22,6 +22,23 @@ namespace Domain.CourseManagement.Entity
         protected Material() { }
 #pragma warning restore CS8618
 
+        internal void Update(string name, string description, string url, MaterialType type)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+                throw new Domain.Exceptions.DomainException("Material name is required");
+
+            if (string.IsNullOrWhiteSpace(url))
+                throw new Domain.Exceptions.DomainException("Material URL is required");
+
+            if (!Domain.Common.SafeUrl.IsSafe(url))
+                throw new Domain.Exceptions.DomainException("Material URL must be a storage path or an https URL");
+
+            Name = name.Trim();
+            Description = description?.Trim() ?? string.Empty;
+            Url = url.Trim();
+            Type = type;
+        }
+
         internal Material CloneFor(Guid lessonId) => new(Guid.NewGuid(), Name, Description, Url, Type, lessonId);
 
         public Material(

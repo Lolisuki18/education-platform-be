@@ -1,4 +1,5 @@
 using Domain.CourseManagement.Aggregate;
+using Domain.CourseManagement.ValueObject;
 using Domain.Exceptions;
 using Domain.EnrollmentManagement.Entity;
 using Domain.EnrollmentManagement.Enum;
@@ -62,6 +63,22 @@ namespace Domain.EnrollmentManagement.Aggregate
         }
 
         #region Methods
+        /// <summary>
+        /// The student moves to another version of the course (the one on sale now) and keeps what they did on the parts the two
+        /// versions share. The completion rate has to be recalculated against the new version afterwards.
+        /// </summary>
+        public void MoveToVersion(Guid courseVersionId, ContentMap map)
+        {
+            if (courseVersionId == Guid.Empty)
+                throw new DomainException("Course version ID cannot be empty");
+
+            if (courseVersionId == CourseVersionID)
+                throw new DomainException("The enrollment is already on this version.");
+
+            CourseProgress?.MoveTo(map);
+            CourseVersionID = courseVersionId;
+        }
+
         public void CompleteEnrollment(DateTime? completedAt)
         {
             CompletedAt = completedAt ?? DateTime.UtcNow;
