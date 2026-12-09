@@ -47,6 +47,51 @@ namespace UnitTests.DomainTests.CourseManagement
         }
 
         [Fact]
+        public void ADiscardedDraft_TakesItsChaptersWithIt_AndLeavesTheVersionOnSale()
+        {
+            var (course, draftId) = CourseWithADraft();
+            course.AppendChapter("Only in the draft", null);
+            var liveId = course.LiveVersion!.CourseVersionID;
+
+            course.DiscardDraft();
+
+            course.Versions.Should().ContainSingle().Which.CourseVersionID.Should().Be(liveId);
+            course.ChaptersOf(draftId).Should().BeEmpty();
+            course.ChaptersOf(liveId).Should().ContainSingle();
+            course.Status.Should().Be(Domain.CourseManagement.Enum.CourseStatus.Published);
+            course.WorkingVersion.Should().BeNull();
+        }
+
+        [Fact]
+        public void ADraftInReview_OrAFirstVersion_CannotBeDiscarded()
+        {
+            var (course, _) = CourseWithADraft();
+            course.SubmitDraft(course.TeacherID);
+            Action inReview = () => course.DiscardDraft();
+            inReview.Should().Throw<DomainException>().WithMessage("*waiting for a review*");
+
+            var first = NewCourse();
+            Action firstVersion = () => first.DiscardDraft();
+            firstVersion.Should().Throw<DomainException>();
+        }
+
+        [Fact]
+        public void ApprovingANewVersion_AnnouncesItOnlyWhenItReplacesOne()
+        {
+            var first = NewCourse();
+            first.ReviewCourse(null, null, null, Guid.NewGuid());
+            first.DomainEvents.OfType<Domain.CourseManagement.Events.CourseNewVersionPublishedEvent>().Should().BeEmpty();
+
+            var (course, _) = CourseWithADraft();
+            course.ClearDomainEvents();
+            course.SubmitDraft(course.TeacherID);
+            course.ReviewCourse(null, null, null, Guid.NewGuid());
+
+            course.DomainEvents.OfType<Domain.CourseManagement.Events.CourseNewVersionPublishedEvent>()
+                .Should().ContainSingle().Which.VersionNumber.Should().Be(2);
+        }
+
+        [Fact]
         public void ACourseWithoutAWorkingVersion_CannotBeEdited()
         {
             var course = NewCourse();
@@ -236,13 +281,59 @@ namespace UnitTests.DomainTests.CourseManagement
         }
 
         [Fact]
-        public void TheDetails_CannotBeChanged_WhileACourseIsOnSale()
+        public void TheDetails_OfACourseOnSale_WaitInTheDraftUntilItIsApproved()
         {
             var (course, _) = CourseWithADraft();
+            var grade = Guid.NewGuid();
 
-            Action act = () => course.UpdateDetails("New title", "New description", "t.png", "p", "o", Guid.NewGuid(), Guid.NewGuid());
+            course.UpdateDetails("New title", "New description", "new.png", "p2", "o2", grade, course.SubjectID);
 
-            act.Should().Throw<DomainException>().WithMessage("*on sale*");
+            course.Title.Should().Be("Title");
+            course.ThumbnailName.Should().Be("t.png");
+            var draft = course.WorkingVersion!;
+            draft.PendingTitle.Should().Be("New title");
+            draft.PendingThumbnailName.Should().Be("new.png");
+
+            course.SubmitDraft(course.TeacherID);
+            course.ClearDomainEvents();
+            course.ReviewCourse(null, null, null, Guid.NewGuid());
+
+            course.Title.Should().Be("New title");
+            course.Description.Should().Be("New description");
+            course.ThumbnailName.Should().Be("new.png");
+            course.GradeID.Should().Be(grade);
+            course.LiveVersion!.HasPendingChanges.Should().BeFalse();
+            course.DomainEvents.OfType<Domain.CourseManagement.Events.CourseNewVersionPublishedEvent>()
+                .Should().ContainSingle().Which.ReplacedThumbnail.Should().Be("t.png");
+        }
+
+        [Fact]
+        public void ARejectedDraft_KeepsItsPendingDetails_ForTheTeacherToFix()
+        {
+            var (course, _) = CourseWithADraft();
+            course.ChangeThumbnail("pending.png");
+            course.SubmitDraft(course.TeacherID);
+            course.ReviewCourse(new List<Guid> { Guid.NewGuid() }, null, "no", Guid.NewGuid());
+
+            course.ThumbnailName.Should().Be("t.png");
+            course.WorkingVersion!.PendingThumbnailName.Should().Be("pending.png");
+        }
+
+        [Fact]
+        public void OnlyTheReviewsOfAnAdministrator_AreRecorded()
+        {
+            var (course, _) = CourseWithADraft();
+            course.SubmitDraft(course.TeacherID);
+            var draft = course.WorkingVersion!;
+            draft.ReviewedAt.Should().BeNull();
+
+            course.ReviewCourse(new List<Guid> { Guid.NewGuid() }, null, "no", Guid.NewGuid());
+            draft.ReviewApproved.Should().BeFalse();
+            draft.ReviewedAt.Should().NotBeNull();
+
+            var direct = NewCourse();
+            direct.MarkAsPublished(DateTime.UtcNow);
+            direct.LiveVersion!.ReviewedAt.Should().BeNull();
         }
 
         [Fact]

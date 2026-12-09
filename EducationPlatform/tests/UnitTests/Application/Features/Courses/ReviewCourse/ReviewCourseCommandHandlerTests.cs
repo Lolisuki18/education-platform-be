@@ -35,7 +35,11 @@ namespace UnitTests.Application.Features.Courses.ReviewCourse
 
             _handler = new ReviewCourseCommandHandler(
                 _mockUnitOfWork.Object,
-                _mockCurrentUser.Object);
+                _mockCurrentUser.Object,
+                new global::Application.Features.Courses.Editing.ReleasedFileCleaner(
+                    _mockUnitOfWork.Object,
+                    new Mock<IStorageService>().Object,
+                    Microsoft.Extensions.Logging.Abstractions.NullLogger<global::Application.Features.Courses.Editing.ReleasedFileCleaner>.Instance));
         }
 
         [Fact]
