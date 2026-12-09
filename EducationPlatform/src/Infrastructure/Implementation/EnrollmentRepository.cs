@@ -218,8 +218,19 @@ namespace Infrastructure.Implementation
 
             var quizzes = await context.Quizzes.AsNoTracking()
                 .Where(q => lessonIds.Contains(q.LessonID))
-                .Select(q => new { q.QuizID, q.SourceQuizID, q.LessonID })
+                .Select(q => new { q.QuizID, q.SourceQuizID, q.LessonID, q.Answer })
                 .ToListAsync(cancellationToken);
+
+            // A quiz whose right answer changed does not carry the student's result over
+            var quizLinks = Domain.CourseManagement.ValueObject.ContentMap.Link(
+                quizzes.Where(q => lessonVersion[q.LessonID] == fromVersionId).Select(q => (q.QuizID, q.SourceQuizID)),
+                quizzes.Where(q => lessonVersion[q.LessonID] == toVersionId).Select(q => (q.QuizID, q.SourceQuizID)));
+            var answers = quizzes.ToDictionary(q => q.QuizID, q => q.Answer);
+            var changedQuizzes = quizLinks
+                .Where(l => !answers[l.Key].SameOutcomeAs(answers[l.Value]))
+                .Select(l => l.Key)
+                .ToHashSet();
+            var sameQuizzes = quizLinks.Where(l => !changedQuizzes.Contains(l.Key)).ToDictionary(l => l.Key, l => l.Value);
 
             return new Domain.CourseManagement.ValueObject.ContentMap(
                 Domain.CourseManagement.ValueObject.ContentMap.Link(
@@ -228,9 +239,8 @@ namespace Infrastructure.Implementation
                 Domain.CourseManagement.ValueObject.ContentMap.Link(
                     lessons.Where(l => lessonVersion[l.LessonID] == fromVersionId).Select(l => (l.LessonID, l.SourceLessonID)),
                     lessons.Where(l => lessonVersion[l.LessonID] == toVersionId).Select(l => (l.LessonID, l.SourceLessonID))),
-                Domain.CourseManagement.ValueObject.ContentMap.Link(
-                    quizzes.Where(q => lessonVersion[q.LessonID] == fromVersionId).Select(q => (q.QuizID, q.SourceQuizID)),
-                    quizzes.Where(q => lessonVersion[q.LessonID] == toVersionId).Select(q => (q.QuizID, q.SourceQuizID))));
+                sameQuizzes,
+                changedQuizzes);
         }
 
         /// <summary>The enrollment, its progress (created on first use) and the course it is measured against.</summary>

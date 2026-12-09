@@ -44,6 +44,21 @@ namespace Domain.CourseManagement.ValueObject
             return new QuizAnswer(QuizType.TrueFalse, new[] { value.ToString() });
         }
 
+        /// <summary>
+        /// True when an answer that is right for one is right for the other: same kind and same correct answers. The wording of
+        /// the question and the options offered do not change what is right.
+        /// </summary>
+        public bool SameOutcomeAs(QuizAnswer? other)
+        {
+            if (other == null || Type != other.Type)
+                return false;
+
+            static HashSet<string> Normalized(IEnumerable<string> answers) =>
+                answers.Select(a => a.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            return Normalized(CorrectAnswers).SetEquals(Normalized(other.CorrectAnswers));
+        }
+
         /// <summary>A separate instance with the same content: an owned value cannot be shared between two quizzes.</summary>
         public QuizAnswer Copy()
         {

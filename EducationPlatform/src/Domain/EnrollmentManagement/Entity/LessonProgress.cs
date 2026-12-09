@@ -55,16 +55,29 @@ namespace Domain.EnrollmentManagement.Entity
         }
 
         #region Methods
-        /// <summary>Follows the lesson into another version of the course; quiz results of quizzes it no longer has are dropped.</summary>
+        /// <summary>Follows the lesson into another version of the course. Results of quizzes it no longer has, or whose right answer changed, are dropped; a lesson that was finished through a changed quiz is open again.</summary>
         internal void MoveTo(Guid lessonId, ContentMap map)
         {
             LessonID = lessonId;
+            var answerChanged = false;
             foreach (var quiz in quizProgresses.ToList())
             {
                 if (map.Quizzes.TryGetValue(quiz.QuizID, out var newQuizId))
+                {
                     quiz.MoveTo(newQuizId);
+                }
                 else
+                {
                     quizProgresses.Remove(quiz);
+                    answerChanged |= map.ChangedQuizzes.Contains(quiz.QuizID);
+                }
+            }
+
+            // A lesson was finished by answering its quizzes: with one of them changed, it is not finished any more
+            if (answerChanged)
+            {
+                IsCompleted = false;
+                CompletedAt = null;
             }
         }
 
