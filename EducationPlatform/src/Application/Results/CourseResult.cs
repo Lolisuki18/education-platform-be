@@ -61,8 +61,26 @@ namespace Application.Results
         public DateTime? RejectedAt { get; set; }
         public DateTime? PublishedAt { get; set; }
 
+        /// <summary>When an administrator decided on this version, and whether they approved it.</summary>
+        public DateTime? ReviewedAt { get; set; }
+        public bool? ReviewApproved { get; set; }
+
+        /// <summary>Changes to the course's details waiting in this version; they take effect when it is approved.</summary>
+        public PendingCourseDetailsDTO? PendingDetails { get; set; }
+
         /// <summary>Send it back as <c>If-Match</c> when changing the content, so a change made from an outdated view is refused.</summary>
         public int Revision { get; set; }
+    }
+
+    public class PendingCourseDetailsDTO
+    {
+        public string? Title { get; set; }
+        public string? Description { get; set; }
+        public string? Prerequisites { get; set; }
+        public string? LearningOutcomes { get; set; }
+        public Guid? GradeID { get; set; }
+        public Guid? SubjectID { get; set; }
+        public string? ThumbnailName { get; set; }
     }
 
     public class ComplaintDTO

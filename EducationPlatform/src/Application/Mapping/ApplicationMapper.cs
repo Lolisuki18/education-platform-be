@@ -43,6 +43,7 @@ namespace Application.Mapping
         [MapperIgnoreTarget(nameof(LessonDTO.CourseID))]
         public static partial LessonDTO? ToDto(Lesson? source);
         public static partial ChapterDTO? ToDto(Chapter? source);
+        [MapperIgnoreTarget(nameof(CourseVersionDTO.PendingDetails))]
         public static partial CourseVersionDTO? ToDto(CourseVersion? source);
 
         [MapProperty("Price.Amount", nameof(CourseDTO.Price))]

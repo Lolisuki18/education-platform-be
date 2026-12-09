@@ -153,10 +153,7 @@ namespace Domain.CourseManagement.Aggregate
         /// </summary>
         public void UpdateDetails(string title, string description, string thumbnailName, string prerequisites, string learningOutcomes, Guid gradeId, Guid subjectId)
         {
-            EditableVersion();
-
-            if (LiveVersion != null)
-                throw new DomainException("The details of a course that is on sale cannot be changed in a new version");
+            var version = EditableVersion();
 
             if (string.IsNullOrWhiteSpace(title))
                 throw new DomainException("Title is required");
@@ -167,6 +164,15 @@ namespace Domain.CourseManagement.Aggregate
             if (gradeId == Guid.Empty || subjectId == Guid.Empty)
                 throw new DomainException("Grade and subject are required");
 
+            // While the course is on sale what its buyers saw stays: the change waits in the version and takes effect when it is approved
+            if (LiveVersion != null)
+            {
+                version.SetPendingDetails(title.Trim(), description.Trim(), prerequisites?.Trim(), learningOutcomes?.Trim(), gradeId, subjectId);
+                if (!string.IsNullOrWhiteSpace(thumbnailName))
+                    version.SetPendingThumbnail(thumbnailName.Trim());
+                return;
+            }
+
             Title = title.Trim();
             Description = description.Trim();
             ThumbnailName = string.IsNullOrWhiteSpace(thumbnailName) ? ThumbnailName : thumbnailName;
@@ -176,18 +182,38 @@ namespace Domain.CourseManagement.Aggregate
             SubjectID = subjectId;
         }
 
-        /// <summary>The picture of the course; like the other details, it cannot change once the course is on sale.</summary>
+        /// <summary>
+        /// The teacher gives up the new version they were working on (a draft, or one that was sent back); the version on sale
+        /// is not touched. A first version cannot be given up: the course would have nothing left.
+        /// </summary>
+        public void DiscardDraft()
+        {
+            var version = WorkingVersion
+                ?? throw new DomainException("The course has no version being worked on");
+
+            if (LiveVersion == null)
+                throw new DomainException("The first version of a course cannot be discarded");
+
+            if (version.Status == CourseVersionStatus.InReview)
+                throw new DomainException("The version is waiting for a review and cannot be discarded");
+
+            chapters.RemoveAll(c => c.CourseVersionID == version.CourseVersionID);
+            versions.Remove(version);
+            SyncStatus();
+        }
+
+        /// <summary>The picture of the course. While the course is on sale it waits in the version and is shown once the version is approved.</summary>
         public void ChangeThumbnail(string thumbnailName)
         {
-            EditableVersion();
-
-            if (LiveVersion != null)
-                throw new DomainException("The details of a course that is on sale cannot be changed in a new version");
+            var version = EditableVersion();
 
             if (string.IsNullOrWhiteSpace(thumbnailName))
                 throw new DomainException("Thumbnail is required");
 
-            ThumbnailName = thumbnailName.Trim();
+            if (LiveVersion != null)
+                version.SetPendingThumbnail(thumbnailName.Trim());
+            else
+                ThumbnailName = thumbnailName.Trim();
         }
 
         /// <summary>The price applies to new orders only, so it can change at any time.</summary>
@@ -442,11 +468,13 @@ namespace Domain.CourseManagement.Aggregate
                 }
 
                 target.Reject(now, adminNote);
+                target.MarkReviewed(now, approved: false);
                 RejectedAt = now;
             }
             else
             {
                 PublishVersion(target, now, adminNote);
+                target.MarkReviewed(now, approved: true);
             }
 
             SyncStatus();
@@ -511,6 +539,28 @@ namespace Domain.CourseManagement.Aggregate
 
             version.Publish(at, adminNote);
             PublishedAt = at;
+
+            // The changes to the details that were waiting in the version take effect now
+            string? replacedThumbnail = null;
+            if (version.HasPendingDetails)
+            {
+                Title = version.PendingTitle!;
+                Description = version.PendingDescription!;
+                Prerequisites = version.PendingPrerequisites;
+                LearningOutcomes = version.PendingLearningOutcomes;
+                GradeID = version.PendingGradeID!.Value;
+                SubjectID = version.PendingSubjectID!.Value;
+            }
+            if (version.PendingThumbnailName != null)
+            {
+                if (ThumbnailName != version.PendingThumbnailName)
+                    replacedThumbnail = ThumbnailName;
+                ThumbnailName = version.PendingThumbnailName;
+            }
+            version.ClearPending();
+
+            if (previous != null && previous != version)
+                AddDomainEvent(new Events.CourseNewVersionPublishedEvent(CourseID, Title, version.CourseVersionID, version.Number, replacedThumbnail));
         }
 
         /// <summary>The version an administrator reviews: the one waiting for it, otherwise the one on sale.</summary>
