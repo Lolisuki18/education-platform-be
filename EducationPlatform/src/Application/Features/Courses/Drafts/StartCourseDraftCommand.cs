@@ -10,6 +10,9 @@ namespace Application.Features.Courses.Drafts
     public class StartCourseDraftCommand : IRequest<Guid>
     {
         public Guid CourseID { get; set; }
+
+        /// <summary>Start from this older version instead of the newest one (to go back to it).</summary>
+        public Guid? BasedOnVersionID { get; set; }
     }
 
     public class StartCourseDraftCommandHandler : IRequestHandler<StartCourseDraftCommand, Guid>
@@ -36,7 +39,7 @@ namespace Application.Features.Courses.Drafts
             if (course.TeacherID != _currentUser.Id.Value)
                 throw new NotFoundException($"Course with ID: {request.CourseID} is not found");
 
-            var draft = course.StartDraft(_currentUser.Id.Value);
+            var draft = course.StartDraft(_currentUser.Id.Value, request.BasedOnVersionID);
 
             // The course was loaded with tracking: the new version and its copied content are saved as they are
             await _unitOfWork.BeginTransactionAsync();

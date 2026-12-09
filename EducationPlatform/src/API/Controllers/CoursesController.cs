@@ -252,9 +252,9 @@ namespace API.Controllers
         /// <summary>Starts a new version of a published course, as a copy of the one students learn from now.</summary>
         [Authorize(Roles = "Teacher")]
         [HttpPost("{id:guid}/draft")]
-        public async Task<ActionResult<ApiResponse<Guid>>> StartDraft([FromRoute] Guid id)
+        public async Task<ActionResult<ApiResponse<Guid>>> StartDraft([FromRoute] Guid id, [FromQuery] Guid? basedOn = null)
         {
-            var versionId = await mediator.Send(new Application.Features.Courses.Drafts.StartCourseDraftCommand { CourseID = id }, HttpContext.RequestAborted);
+            var versionId = await mediator.Send(new Application.Features.Courses.Drafts.StartCourseDraftCommand { CourseID = id, BasedOnVersionID = basedOn }, HttpContext.RequestAborted);
             return Ok(ApiResponse<Guid>.Success(versionId));
         }
 
@@ -264,7 +264,7 @@ namespace API.Controllers
         /// </summary>
         [Authorize(Roles = "Admin,Teacher")]
         [HttpGet("{id:guid}/versions/diff")]
-        public async Task<ActionResult<ApiResponse<Domain.CourseManagement.ValueObject.CourseVersionDiff>>> VersionDiff(
+        public async Task<ActionResult<ApiResponse<Application.Results.CourseVersionDiffDTO>>> VersionDiff(
             Guid id, [FromQuery] Guid? from = null, [FromQuery] Guid? to = null)
         {
             var result = await mediator.Send(new Application.Features.Courses.Queries.GetVersionDiff.GetCourseVersionDiffQuery
@@ -273,7 +273,7 @@ namespace API.Controllers
                 FromVersionID = from,
                 ToVersionID = to
             }, HttpContext.RequestAborted);
-            return Ok(ApiResponse<Domain.CourseManagement.ValueObject.CourseVersionDiff>.Success(result));
+            return Ok(ApiResponse<Application.Results.CourseVersionDiffDTO>.Success(result));
         }
 
         /// <summary>How course versions are doing: waiting for review, review time, rejections, students on an old version.</summary>

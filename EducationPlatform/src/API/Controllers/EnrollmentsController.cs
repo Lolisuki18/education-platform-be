@@ -45,10 +45,10 @@ namespace API.Controllers
 
         /// <summary>What moving to the version on sale would do to the student's progress (nothing is changed).</summary>
         [HttpGet("{enrollmentId:guid}/upgrade")]
-        public async Task<ActionResult<ApiResponse<Domain.EnrollmentManagement.ValueObject.UpgradePreview>>> UpgradePreview(Guid enrollmentId)
+        public async Task<ActionResult<ApiResponse<Application.Results.UpgradePreviewDTO>>> UpgradePreview(Guid enrollmentId)
         {
             var result = await mediator.Send(new Application.Features.Enrollments.Queries.GetUpgradePreviewQuery { EnrollmentID = enrollmentId }, HttpContext.RequestAborted);
-            return Ok(ApiResponse<Domain.EnrollmentManagement.ValueObject.UpgradePreview>.Success(result));
+            return Ok(ApiResponse<Application.Results.UpgradePreviewDTO>.Success(result));
         }
 
         /// <summary>Moves the student to the version of the course on sale now; progress on what did not change is kept.</summary>
