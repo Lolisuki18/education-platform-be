@@ -14,6 +14,12 @@ namespace Application.Features.Courses.Editing
     public class AddQuizCommand : IRequest<Guid>, ICourseEdit
     {
         public Guid CourseID { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int? ExpectedRevision { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int Revision { get; set; }
         public Guid LessonID { get; set; }
         public string Question { get; set; } = string.Empty;
         public string? Note { get; set; }
@@ -31,6 +37,12 @@ namespace Application.Features.Courses.Editing
     public class UpdateQuizCommand : IRequest<Unit>, ICourseEdit
     {
         public Guid CourseID { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int? ExpectedRevision { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int Revision { get; set; }
         public Guid QuizID { get; set; }
         public string Question { get; set; } = string.Empty;
         public string? Note { get; set; }
@@ -51,6 +63,12 @@ namespace Application.Features.Courses.Editing
     public class RemoveQuizCommand : IRequest<Unit>, ICourseEdit
     {
         public Guid CourseID { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int? ExpectedRevision { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int Revision { get; set; }
         public Guid QuizID { get; set; }
     }
 
@@ -69,6 +87,12 @@ namespace Application.Features.Courses.Editing
     public class AddMaterialCommand : IRequest<Guid>, ICourseEdit
     {
         public Guid CourseID { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int? ExpectedRevision { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int Revision { get; set; }
         public Guid LessonID { get; set; }
         public string Name { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
@@ -87,6 +111,12 @@ namespace Application.Features.Courses.Editing
     public class UpdateMaterialCommand : IRequest<Unit>, ICourseEdit
     {
         public Guid CourseID { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int? ExpectedRevision { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int Revision { get; set; }
         public Guid MaterialID { get; set; }
         public string Name { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
@@ -111,6 +141,12 @@ namespace Application.Features.Courses.Editing
     public class RemoveMaterialCommand : IRequest<Unit>, ICourseEdit
     {
         public Guid CourseID { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int? ExpectedRevision { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int Revision { get; set; }
         public Guid MaterialID { get; set; }
     }
 
@@ -152,6 +188,12 @@ namespace Application.Features.Courses.Editing
     public class AddAssignmentCommand : IRequest<Guid>, ICourseEdit
     {
         public Guid CourseID { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int? ExpectedRevision { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int Revision { get; set; }
         public Guid LessonID { get; set; }
         public string Title { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
@@ -169,6 +211,12 @@ namespace Application.Features.Courses.Editing
     public class UpdateAssignmentCommand : IRequest<Unit>, ICourseEdit
     {
         public Guid CourseID { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int? ExpectedRevision { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int Revision { get; set; }
         public Guid AssignmentID { get; set; }
         public string Title { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
@@ -189,6 +237,12 @@ namespace Application.Features.Courses.Editing
     public class RemoveAssignmentCommand : IRequest<Unit>, ICourseEdit
     {
         public Guid CourseID { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int? ExpectedRevision { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int Revision { get; set; }
         public Guid AssignmentID { get; set; }
     }
 

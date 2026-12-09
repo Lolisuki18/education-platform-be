@@ -11,6 +11,12 @@ namespace Application.Features.Courses.Editing
     public interface ICourseEdit
     {
         Guid CourseID { get; set; }
+
+        /// <summary>The revision the caller was looking at (the <c>If-Match</c> header); the change is refused if the version moved on.</summary>
+        int? ExpectedRevision { get; set; }
+
+        /// <summary>Filled in after the change is saved: the revision the version is at now (sent back as the <c>ETag</c> header).</summary>
+        int Revision { get; set; }
     }
 
     /// <summary>
@@ -32,6 +38,12 @@ namespace Application.Features.Courses.Editing
         }
 
         protected abstract TResult Apply(Course course, TCommand command);
+
+        /// <summary>Asynchronous work the change needs first (storing an uploaded file); runs once the caller is known to own the course.</summary>
+        protected virtual Task BeforeApplyAsync(TCommand command, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        /// <summary>The change did not get saved: undo what <see cref="BeforeApplyAsync"/> left behind.</summary>
+        protected virtual Task OnFailedAsync(TCommand command) => Task.CompletedTask;
 
         /// <summary>
         /// Files the change may leave without an owner (a removed lesson's video, a replaced material). Only candidates: a file
@@ -59,12 +71,28 @@ namespace Application.Features.Courses.Editing
             if (course == null || course.TeacherID != _currentUser.Id.Value)
                 throw new NotFoundException($"Course with ID: {request.CourseID} is not found");
 
-            var released = _fileCleaner == null ? new List<string>() : FilesReleasedBy(course, request).ToList();
-            var result = Apply(course, request);
+            if (request.ExpectedRevision.HasValue && course.WorkingVersion?.Revision != request.ExpectedRevision.Value)
+                throw new ConflictException("The course was changed by someone else since you opened it. Reload it and try again.");
 
-            // The course was loaded with tracking: what the change did to it is saved as it is
-            await _unitOfWork.BeginTransactionAsync();
-            await _unitOfWork.CommitAsync(_currentUser.Id.Value.ToString());
+            await BeforeApplyAsync(request, cancellationToken);
+
+            var released = _fileCleaner == null ? new List<string>() : FilesReleasedBy(course, request).ToList();
+            TResult result;
+            try
+            {
+                result = Apply(course, request);
+
+                // The course was loaded with tracking: what the change did to it is saved as it is
+                await _unitOfWork.BeginTransactionAsync();
+                await _unitOfWork.CommitAsync(_currentUser.Id.Value.ToString());
+            }
+            catch
+            {
+                await OnFailedAsync(request);
+                throw;
+            }
+
+            request.Revision = course.WorkingVersion?.Revision ?? 0;
 
             if (_fileCleaner != null && released.Count > 0)
                 await _fileCleaner.DeleteUnusedAsync(released);

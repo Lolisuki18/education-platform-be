@@ -12,6 +12,12 @@ namespace Application.Features.Courses.Editing
     public class AddLessonCommand : IRequest<Guid>, ICourseEdit
     {
         public Guid CourseID { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int? ExpectedRevision { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int Revision { get; set; }
         public Guid ChapterID { get; set; }
         public string Title { get; set; } = string.Empty;
         public string Objectives { get; set; } = string.Empty;
@@ -30,6 +36,12 @@ namespace Application.Features.Courses.Editing
     public class UpdateLessonCommand : IRequest<Unit>, ICourseEdit
     {
         public Guid CourseID { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int? ExpectedRevision { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int Revision { get; set; }
         public Guid LessonID { get; set; }
         public string Title { get; set; } = string.Empty;
         public string Objectives { get; set; } = string.Empty;
@@ -54,6 +66,12 @@ namespace Application.Features.Courses.Editing
     public class RemoveLessonCommand : IRequest<Unit>, ICourseEdit
     {
         public Guid CourseID { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int? ExpectedRevision { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int Revision { get; set; }
         public Guid LessonID { get; set; }
     }
 
@@ -74,6 +92,12 @@ namespace Application.Features.Courses.Editing
     public class ReorderLessonsCommand : IRequest<Unit>, ICourseEdit
     {
         public Guid CourseID { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int? ExpectedRevision { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int Revision { get; set; }
         public Guid ChapterID { get; set; }
 
         /// <summary>Every lesson of the chapter, in the new order.</summary>
