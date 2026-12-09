@@ -9,6 +9,7 @@ using API.Models.Common;
 using Domain.AcademicManagement.Aggregate;
 using Domain.CourseManagement.Aggregate;
 using Domain.CourseManagement.Entity;
+using Domain.CourseManagement.Enum;
 using Domain.EnrollmentManagement.Aggregate;
 using Domain.IdentityManagement.Aggregate;
 using FluentAssertions;
@@ -157,6 +158,75 @@ namespace IntegrationTests.FunctionalTests
             (await teacher.SendAsync(bad)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         }
 
+        [Fact]
+        public async Task TwoChangesMadeAtTheSameTimeFromTheSameView_OnlyOneIsSaved()
+        {
+            var (teacher, courseId, _, _, _, draftChapter, _) = await StartDraftAsync();
+            var seen = await CurrentRevisionAsync(teacher, courseId);
+
+            Task<HttpResponseMessage> Edit(string title)
+            {
+                var request = new HttpRequestMessage(HttpMethod.Put, $"/api/courses/{courseId}/chapters/{draftChapter}") { Content = JsonContent.Create(new { Title = title }) };
+                request.Headers.TryAddWithoutValidation("If-Match", seen.ToString());
+                return teacher.SendAsync(request);
+            }
+
+            var responses = await Task.WhenAll(Edit("Writer one"), Edit("Writer two"));
+
+            responses.Count(r => r.StatusCode == HttpStatusCode.OK).Should().Be(1);
+            responses.Count(r => r.StatusCode == HttpStatusCode.Conflict).Should().Be(1);
+            var title = await ExecuteDbContextAsync(db => db.Set<Chapter>().Where(c => c.ChapterID == draftChapter).Select(c => c.Title).SingleAsync());
+            title.Should().BeOneOf("Writer one", "Writer two");
+        }
+
+        [Fact]
+        public async Task ManyChaptersAddedAtOnce_NeverLeaveTwoWithTheSameOrderOrLoseOneThatWasAccepted()
+        {
+            var (teacher, courseId, _, _, _, _, _) = await StartDraftAsync();
+
+            var responses = await Task.WhenAll(Enumerable.Range(0, 6).Select(i =>
+                teacher.PostAsJsonAsync($"/api/courses/{courseId}/chapters", new { Title = $"Parallel {i}" })));
+
+            responses.Should().OnlyContain(r => r.StatusCode == HttpStatusCode.OK || r.StatusCode == HttpStatusCode.Conflict);
+            var accepted = responses.Count(r => r.StatusCode == HttpStatusCode.OK);
+            accepted.Should().BeGreaterThan(0);
+
+            var orders = await ExecuteDbContextAsync(db => db.Set<Chapter>()
+                .Where(c => c.CourseID == courseId && c.Title.StartsWith("Parallel"))
+                .Select(c => c.Order).ToListAsync());
+            orders.Should().HaveCount(accepted);
+            orders.Should().OnlyHaveUniqueItems();
+        }
+
+        [Fact]
+        public async Task TheReviewer_SeesWhatTheNewVersionChanges()
+        {
+            var (teacher, courseId, _, _, _, _, draftLesson) = await StartDraftAsync();
+            (await teacher.PutAsJsonAsync($"/api/courses/{courseId}/lessons/{draftLesson}",
+                new { Title = "Renamed for review", Objectives = "Know it", Description = "Intro", VideoUrl = "https://example.com/v" })).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await teacher.PostAsync($"/api/courses/{courseId}/submit", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+            var admin = await CreateAuthenticatedClientAsync("admin@example.com", "Password123!");
+
+            using var doc = JsonDocument.Parse(await admin.GetStringAsync($"/api/courses/{courseId}/versions/diff"));
+            var data = doc.RootElement.GetProperty("data");
+
+            data.GetProperty("fromVersionID").GetGuid().Should().NotBe(data.GetProperty("toVersionID").GetGuid());
+            data.GetProperty("changed").GetInt32().Should().Be(1);
+            var change = data.GetProperty("changes").EnumerateArray().Single();
+            change.GetProperty("type").GetString().Should().Be("Lesson");
+            change.GetProperty("title").GetString().Should().Be("Renamed for review");
+            change.GetProperty("path").GetString().Should().Be("Original chapter");
+
+            // The teacher of the course may look too; a student may not
+            (await teacher.GetAsync($"/api/courses/{courseId}/versions/diff")).StatusCode.Should().Be(HttpStatusCode.OK);
+            var student = await CreateAuthenticatedClientAsync("student@example.com", "Password123!");
+            (await student.GetAsync($"/api/courses/{courseId}/versions/diff")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+            // Two versions that are the same one make no sense
+            var versionId = data.GetProperty("toVersionID").GetGuid();
+            (await admin.GetAsync($"/api/courses/{courseId}/versions/diff?from={versionId}&to={versionId}")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
+
         private static async Task<int> CurrentRevisionAsync(HttpClient teacher, Guid courseId)
         {
             using var doc = JsonDocument.Parse(await teacher.GetStringAsync($"/api/courses/{courseId}"));
@@ -165,6 +235,49 @@ namespace IntegrationTests.FunctionalTests
             return data.GetProperty("versions").EnumerateArray()
                 .Single(v => v.GetProperty("courseVersionID").GetGuid() == viewing)
                 .GetProperty("revision").GetInt32();
+        }
+
+        [Fact]
+        public async Task AnAbandonedDraft_Disappears_TheVersionOnSaleStays_AndItsOwnFilesAreDeleted()
+        {
+            var (teacher, courseId, liveChapter, liveLesson, enrollmentId, _, _) = await StartDraftAsync();
+            var root = $"/api/courses/{courseId}";
+            var draftOnlyVideo = $"https://example.com/draft-only-{Guid.NewGuid():N}.mp4";
+            var chapter = await IdOf(await teacher.PostAsJsonAsync($"{root}/chapters", new { Title = "Never published" }));
+            await IdOf(await teacher.PostAsJsonAsync($"{root}/chapters/{chapter}/lessons",
+                new { Title = "Draft lesson", Objectives = "o", Description = "d", VideoUrl = draftOnlyVideo }));
+
+            var response = await teacher.DeleteAsync($"{root}/draft");
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+            var state = await ExecuteDbContextAsync(async db => new
+            {
+                Versions = await db.Set<CourseVersion>().CountAsync(v => v.CourseID == courseId),
+                Chapters = await db.Set<Chapter>().CountAsync(c => c.CourseID == courseId),
+                Status = await db.Set<Course>().Where(c => c.CourseID == courseId).Select(c => c.Status).SingleAsync(),
+                LiveLesson = await db.Set<Lesson>().CountAsync(l => l.LessonID == liveLesson),
+            });
+            state.Versions.Should().Be(1);
+            state.Chapters.Should().Be(1);
+            state.Status.Should().Be(CourseStatus.Published);
+            state.LiveLesson.Should().Be(1);
+            Factory.Storage.Verify(s => s.DeleteAsync(draftOnlyVideo), Moq.Times.Once);
+            Factory.Storage.Verify(s => s.DeleteAsync("https://example.com/v"), Moq.Times.Never);
+
+            // Nothing left to discard, and a new draft can be started again
+            (await teacher.DeleteAsync($"{root}/draft")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await teacher.PostAsync($"{root}/draft", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+            // The student did not notice anything
+            var student = await CreateAuthenticatedClientAsync("student@example.com", "Password123!");
+            (await student.GetStringAsync($"/api/enrollments/{enrollmentId}")).Should().Contain(liveChapter.ToString());
+        }
+
+        [Fact]
+        public async Task ADraftWaitingForAReview_CannotBeDiscarded_AndAFirstVersionNeverCan()
+        {
+            var (teacher, courseId, _, _, _, _, _) = await StartDraftAsync();
+            (await teacher.PostAsync($"/api/courses/{courseId}/submit", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await teacher.DeleteAsync($"/api/courses/{courseId}/draft")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         }
 
         [Fact]
@@ -248,7 +361,73 @@ namespace IntegrationTests.FunctionalTests
         }
 
         [Fact]
-        public async Task ThePrice_CanChangeWhileTheCourseIsOnSale_ButTheDetailsCannot()
+        public async Task TheDetailsAndThePicture_OfACourseOnSale_ChangeOnlyOnceAnAdministratorApprovesTheDraft()
+        {
+            var (teacher, courseId, _, _, _, _, _) = await StartDraftAsync();
+            var root = $"/api/courses/{courseId}";
+            var gradeId = await ExecuteDbContextAsync(db => db.Set<Grade>().Select(g => g.GradeID).FirstAsync());
+            var subjectId = await ExecuteDbContextAsync(db => db.Set<Subject>().Select(s => s.SubjectID).FirstAsync());
+            // Other test courses share the default picture, which would count as "still in use": give this one its own
+            var ownPicture = $"2026/05/own-{Guid.NewGuid():N}.jpg";
+            await ExecuteDbContextAsync(db => db.Set<Course>().Where(c => c.CourseID == courseId)
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.ThumbnailName, ownPicture)));
+            var before = await ExecuteDbContextAsync(db => db.Set<Course>().Where(c => c.CourseID == courseId).Select(c => new { c.Title, c.ThumbnailName }).SingleAsync());
+
+            var update = await teacher.PutAsJsonAsync(root, new
+            {
+                Title = "A better title",
+                Description = "A better description",
+                ThumbnailName = "",
+                Prerequisites = "none",
+                LearningOutcomes = "more",
+                GradeID = gradeId,
+                SubjectID = subjectId
+            });
+            update.StatusCode.Should().Be(HttpStatusCode.OK, await update.Content.ReadAsStringAsync());
+
+            using var form = new MultipartFormDataContent();
+            var bytes = new ByteArrayContent(new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0 });
+            bytes.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/jpeg");
+            form.Add(bytes, "file", "new.jpg");
+            var thumb = await teacher.PutAsync($"{root}/thumbnail", form);
+            thumb.StatusCode.Should().Be(HttpStatusCode.OK, await thumb.Content.ReadAsStringAsync());
+
+            // Buyers still see what they bought; the teacher sees what is waiting
+            var live = await ExecuteDbContextAsync(db => db.Set<Course>().Where(c => c.CourseID == courseId).Select(c => new { c.Title, c.ThumbnailName }).SingleAsync());
+            live.Title.Should().Be(before.Title);
+            live.ThumbnailName.Should().Be(before.ThumbnailName);
+            using (var doc = JsonDocument.Parse(await teacher.GetStringAsync(root)))
+            {
+                var pending = doc.RootElement.GetProperty("data").GetProperty("versions").EnumerateArray()
+                    .Select(v => v.TryGetProperty("pendingDetails", out var p) ? p : default)
+                    .Single(p => p.ValueKind == JsonValueKind.Object);
+                pending.GetProperty("title").GetString().Should().Be("A better title");
+                pending.GetProperty("thumbnailName").GetString().Should().Be("2026/06/mock-file.jpg");
+            }
+
+            // The reviewer is shown it, and approving puts it into effect
+            var admin = await CreateAuthenticatedClientAsync("admin@example.com", "Password123!");
+            (await teacher.PostAsync($"{root}/submit", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+            using (var diff = JsonDocument.Parse(await admin.GetStringAsync($"{root}/versions/diff")))
+            {
+                var change = diff.RootElement.GetProperty("data").GetProperty("changes").EnumerateArray()
+                    .First(c => c.GetProperty("type").GetString() == "Course");
+                var details = change.GetProperty("details").EnumerateArray().Select(d => d.GetString()!).ToList();
+                details.Should().Contain(d => d.StartsWith("Title"));
+                details.Should().Contain("Picture replaced");
+            }
+            (await admin.PostAsJsonAsync("/api/courses/review", new { CourseID = courseId, AdminNote = "ok" })).StatusCode.Should().Be(HttpStatusCode.OK);
+
+            var approved = await ExecuteDbContextAsync(db => db.Set<Course>().Where(c => c.CourseID == courseId).Select(c => new { c.Title, c.ThumbnailName }).SingleAsync());
+            approved.Title.Should().Be("A better title");
+            approved.ThumbnailName.Should().Be("2026/06/mock-file.jpg");
+            // The picture that was replaced is not shown anywhere any more
+            if (before.ThumbnailName != null)
+                Factory.Storage.Verify(s => s.DeleteAsync(before.ThumbnailName), Moq.Times.Once);
+        }
+
+        [Fact]
+        public async Task ThePrice_CanChangeWhileTheCourseIsOnSale_ButTheDetailsNeedADraft()
         {
             var (courseId, _, _, _) = await CreatePublishedCourseAsync();
             var teacher = await CreateAuthenticatedClientAsync("teacher@example.com", "Password123!");

@@ -89,9 +89,31 @@ namespace IntegrationTests.FunctionalTests
             await PublishNewVersionAsync(s.CourseId);
             var student = await CreateAuthenticatedClientAsync("student@example.com", "Password123!");
 
+            // The student in the middle of the course is told; nothing moves by itself
+            (await ExecuteDbContextAsync(async db =>
+            {
+                var studentId = await db.Set<User>().Where(u => u.Email == "student@example.com").Select(u => u.UserID).SingleAsync();
+                return await db.Set<Domain.NotificationManagement.Aggregate.Notification>()
+                    .CountAsync(n => n.UserID == studentId && n.Title == "A new version of your course is available");
+            })).Should().Be(1);
+
             // Offered, not forced: the student is still on the first version
             using (var before = JsonDocument.Parse(await student.GetStringAsync($"/api/enrollments/{s.EnrollmentId}")))
                 before.RootElement.GetProperty("data").GetProperty("newerVersionAvailable").GetBoolean().Should().BeTrue();
+            (await ExecuteDbContextAsync(db => db.Set<Enrollment>().Where(e => e.EnrollmentID == s.EnrollmentId).Select(e => e.CourseVersionID).SingleAsync()))
+                .Should().Be(s.OldVersionId);
+
+            // The preview says what is about to happen, and changes nothing
+            using (var preview = JsonDocument.Parse(await student.GetStringAsync($"/api/enrollments/{s.EnrollmentId}/upgrade")))
+            {
+                var data = preview.RootElement.GetProperty("data");
+                data.GetProperty("projectedCompletionRate").GetDecimal().Should().Be(50m);
+                data.GetProperty("keptCompletedLessons").GetInt32().Should().Be(1);
+                data.GetProperty("removedLessons").EnumerateArray().Select(l => l.GetProperty("title").GetString()).Should().Equal("B");
+                data.GetProperty("removedLessons")[0].GetProperty("wasCompleted").GetBoolean().Should().BeTrue();
+                data.GetProperty("newLessons").EnumerateArray().Select(l => l.GetProperty("title").GetString()).Should().Equal("C");
+                data.GetProperty("lessonsToRedo").GetArrayLength().Should().Be(0);
+            }
             (await ExecuteDbContextAsync(db => db.Set<Enrollment>().Where(e => e.EnrollmentID == s.EnrollmentId).Select(e => e.CourseVersionID).SingleAsync()))
                 .Should().Be(s.OldVersionId);
 
@@ -176,6 +198,15 @@ namespace IntegrationTests.FunctionalTests
             (await teacher.PostAsync($"/api/courses/{s.CourseId}/submit", null)).StatusCode.Should().Be(HttpStatusCode.OK);
             (await admin.PostAsJsonAsync("/api/courses/review", new { CourseID = s.CourseId, AdminNote = "ok" })).StatusCode.Should().Be(HttpStatusCode.OK);
             var student = await CreateAuthenticatedClientAsync("student@example.com", "Password123!");
+
+            using (var preview = JsonDocument.Parse(await student.GetStringAsync($"/api/enrollments/{s.EnrollmentId}/upgrade")))
+            {
+                var data = preview.RootElement.GetProperty("data");
+                data.GetProperty("lessonsToRedo").EnumerateArray().Select(l => l.GetProperty("title").GetString()).Should().Equal("A");
+                data.GetProperty("keptCompletedLessons").GetInt32().Should().Be(1);
+                data.GetProperty("projectedCompletionRate").GetDecimal().Should().Be(50m);
+            }
+
             (await student.PostAsync($"/api/enrollments/{s.EnrollmentId}/upgrade", null)).StatusCode.Should().Be(HttpStatusCode.OK);
 
             var state = await ExecuteDbContextAsync(async db =>
@@ -198,6 +229,75 @@ namespace IntegrationTests.FunctionalTests
         }
 
         [Fact]
+        public async Task StudentsWhoNeverStarted_AreMovedByTheBackgroundJob_TheOthersStayUntilTheyChoose()
+        {
+            var s = await CreateCourseWithProgressAsync();
+            // Somebody else bought the course and never opened a lesson
+            var idle = await ExecuteDbContextAsync(async db =>
+            {
+                var other = await db.Set<User>().FirstAsync(u => u.Email == "admin@example.com");
+                var enrollment = new Enrollment(Guid.NewGuid(), other.UserID, s.CourseId, null);
+                db.Set<Enrollment>().Add(enrollment);
+                await db.SaveChangesAsync();
+                return (enrollment.EnrollmentID, other.UserID);
+            });
+            await PublishNewVersionAsync(s.CourseId);
+
+            // Only the student who is in the middle of it was told
+            (await ExecuteDbContextAsync(db => db.Set<Domain.NotificationManagement.Aggregate.Notification>()
+                .CountAsync(n => n.UserID == idle.UserID && n.Title == "A new version of your course is available"))).Should().Be(0);
+
+            var service = new CourseVersionCleanupService(null!, NullLogger<CourseVersionCleanupService>.Instance);
+            (await ExecuteDbContextAsync(db => service.UpgradeUntouchedAsync(db, CancellationToken.None))).Should().Be(1);
+
+            var versions = await ExecuteDbContextAsync(db => db.Set<Enrollment>()
+                .Where(e => e.CourseID == s.CourseId).ToDictionaryAsync(e => e.EnrollmentID, e => e.CourseVersionID));
+            var live = await ExecuteDbContextAsync(db => db.Set<CourseVersion>()
+                .Where(v => v.CourseID == s.CourseId && v.Status == CourseVersionStatus.Published).Select(v => v.CourseVersionID).SingleAsync());
+            versions[idle.EnrollmentID].Should().Be(live);
+            versions[s.EnrollmentId].Should().Be(s.OldVersionId);
+
+            // Run again: nothing left to move
+            (await ExecuteDbContextAsync(db => service.UpgradeUntouchedAsync(db, CancellationToken.None))).Should().Be(0);
+        }
+
+        [Fact]
+        public async Task TheAdmin_SeesHowVersionsAreDoing()
+        {
+            var admin = await CreateAuthenticatedClientAsync("admin@example.com", "Password123!");
+            async Task<JsonElement> Stats()
+            {
+                using var doc = JsonDocument.Parse(await admin.GetStringAsync("/api/courses/versions/stats"));
+                return doc.RootElement.GetProperty("data").Clone();
+            }
+            static int Count(JsonElement data, string status) =>
+                data.GetProperty("versionsByStatus").TryGetProperty(status, out var n) ? n.GetInt32() : 0;
+
+            // Other courses exist already: what matters is how the numbers move
+            var before = await Stats();
+            var s = await CreateCourseWithProgressAsync();
+            await PublishNewVersionAsync(s.CourseId);
+            var after = await Stats();
+
+            Count(after, "Superseded").Should().Be(Count(before, "Superseded") + 1);
+            Count(after, "Published").Should().Be(Count(before, "Published") + 1);
+            after.GetProperty("waitingForReview").GetInt32().Should().Be(before.GetProperty("waitingForReview").GetInt32());
+            after.GetProperty("approved").GetInt32().Should().Be(before.GetProperty("approved").GetInt32() + 1); // the new version: the first one was published without a review and is not counted
+            after.GetProperty("rejected").GetInt32().Should().Be(before.GetProperty("rejected").GetInt32());
+            after.GetProperty("averageReviewHours").GetDouble().Should().BeGreaterThanOrEqualTo(0);
+            // The student has not moved yet: one more enrollment on an older version (and one on the live one is gone: the course was new)
+            after.GetProperty("enrollmentsOnOlderVersion").GetInt32().Should().Be(before.GetProperty("enrollmentsOnOlderVersion").GetInt32() + 1);
+
+            var student = await CreateAuthenticatedClientAsync("student@example.com", "Password123!");
+            (await student.PostAsync($"/api/enrollments/{s.EnrollmentId}/upgrade", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+            var moved = await Stats();
+            moved.GetProperty("enrollmentsOnOlderVersion").GetInt32().Should().Be(before.GetProperty("enrollmentsOnOlderVersion").GetInt32());
+            moved.GetProperty("enrollmentsOnLiveVersion").GetInt32().Should().Be(after.GetProperty("enrollmentsOnLiveVersion").GetInt32() + 1);
+
+            (await student.GetAsync("/api/courses/versions/stats")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+
+        [Fact]
         public async Task SomebodyElse_CannotMoveTheEnrollment()
         {
             var s = await CreateCourseWithProgressAsync();
@@ -205,6 +305,7 @@ namespace IntegrationTests.FunctionalTests
             var teacher = await CreateAuthenticatedClientAsync("teacher@example.com", "Password123!");
 
             (await teacher.PostAsync($"/api/enrollments/{s.EnrollmentId}/upgrade", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await teacher.GetAsync($"/api/enrollments/{s.EnrollmentId}/upgrade")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
 
         [Fact]
@@ -212,6 +313,8 @@ namespace IntegrationTests.FunctionalTests
         {
             var s = await CreateCourseWithProgressAsync();
             var student = await CreateAuthenticatedClientAsync("student@example.com", "Password123!");
+
+            (await student.GetAsync($"/api/enrollments/{s.EnrollmentId}/upgrade")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
             (await student.PostAsync($"/api/enrollments/{s.EnrollmentId}/upgrade", null)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         }

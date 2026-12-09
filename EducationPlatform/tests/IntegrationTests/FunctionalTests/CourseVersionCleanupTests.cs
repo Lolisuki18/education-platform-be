@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -122,6 +122,77 @@ namespace IntegrationTests.FunctionalTests
 
             // A second pass has nothing to do
             (await ExecuteDbContextAsync(db => service.CleanAsync(db, storage, CancellationToken.None))).Should().Be(0);
+        }
+
+        private sealed class DiskStorage : IStorageService
+        {
+            private readonly string _root;
+            public DiskStorage(string root) { _root = root; }
+            public List<string> Deleted { get; } = new();
+            public string GetFullPath(string relativePath) => string.IsNullOrEmpty(relativePath) ? _root : Path.Combine(_root, relativePath);
+            public Task DeleteAsync(string relativePath) { Deleted.Add(relativePath); File.Delete(GetFullPath(relativePath)); return Task.CompletedTask; }
+            public Task<string> SaveAsync(Stream file, string fileExtension, CancellationToken ct) => throw new NotSupportedException();
+            public Task SaveChunkAsync(Stream chunk, string uploadId, int chunkIndex, Guid ownerId, CancellationToken ct) => throw new NotSupportedException();
+            public Task<string> CompleteUploadAsync(string uploadId, string extension, Guid ownerId, CancellationToken ct) => throw new NotSupportedException();
+            public Task<string> GetTranscriptFromVideoAsync(string videoRelativePath, CancellationToken ct) => throw new NotSupportedException();
+        }
+
+        [Fact]
+        public async Task OldUploadsNobodyUses_AreSwept_ButUsedRecentTranscriptAndTempFilesAreKept()
+        {
+            var tag = Guid.NewGuid().ToString("N")[..8];
+            var root = Path.Combine(Path.GetTempPath(), "storage-sweep-" + tag);
+            var old = DateTime.UtcNow.AddDays(-30);
+            string Make(string relative, DateTime writtenAt)
+            {
+                var full = Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar));
+                Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+                File.WriteAllText(full, "x");
+                File.SetLastWriteTimeUtc(full, writtenAt);
+                return relative;
+            }
+
+            try
+            {
+                var used = Make($"videos/used-{tag}.mp4", old);
+                var orphanVideo = Make($"videos/orphan-{tag}.mp4", old);
+                var orphanImage = Make($"2026/06/orphan-{tag}.jpg", old);
+                var recent = Make($"videos/recent-{tag}.mp4", DateTime.UtcNow);
+                var transcript = Make($"videos/used-{tag}.txt", old);
+                var temp = Make($"temp/{tag}/0", old);
+
+                await ExecuteDbContextAsync(async db =>
+                {
+                    var teacher = await db.Set<User>().FirstAsync(u => u.Email == "teacher@example.com");
+                    var course = new Course(Guid.NewGuid(), "Sweep", "About", 10000m, "t.jpg", "sweep-" + tag, "none", "learn", teacher.UserID,
+                        (await db.Set<Grade>().FirstAsync()).GradeID, (await db.Set<Subject>().FirstAsync()).SubjectID, DateTime.UtcNow);
+                    course.AddChapter("Chapter", "Basics", 1).AddLesson("L", "o", "d", used);
+                    db.Set<Course>().Add(course);
+                    await db.SaveChangesAsync();
+                });
+
+                var storage = new DiskStorage(root);
+                var service = new CourseVersionCleanupService(null!, NullLogger<CourseVersionCleanupService>.Instance);
+                // A dry run only reports: nothing is deleted
+                var wouldSweep = await ExecuteDbContextAsync(db => service.SweepUnattachedFilesAsync(db, storage, TimeSpan.FromDays(7), true, CancellationToken.None));
+                wouldSweep.Should().Be(2);
+                storage.Deleted.Should().BeEmpty();
+                File.Exists(Path.Combine(root, "videos", $"orphan-{tag}.mp4")).Should().BeTrue();
+
+                var swept = await ExecuteDbContextAsync(db => service.SweepUnattachedFilesAsync(db, storage, TimeSpan.FromDays(7), false, CancellationToken.None));
+
+                swept.Should().Be(2);
+                storage.Deleted.Should().BeEquivalentTo(new[] { orphanVideo, orphanImage });
+                File.Exists(Path.Combine(root, "videos", $"used-{tag}.mp4")).Should().BeTrue();
+                File.Exists(Path.Combine(root, "videos", $"recent-{tag}.mp4")).Should().BeTrue();
+                File.Exists(Path.Combine(root, "videos", $"used-{tag}.txt")).Should().BeTrue();
+                File.Exists(Path.Combine(root, "temp", tag, "0")).Should().BeTrue();
+            }
+            finally
+            {
+                if (Directory.Exists(root))
+                    Directory.Delete(root, true);
+            }
         }
 
         private sealed class ThrowingStorage : IStorageService
