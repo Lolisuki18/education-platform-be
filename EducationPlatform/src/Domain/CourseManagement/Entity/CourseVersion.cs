@@ -28,6 +28,22 @@ namespace Domain.CourseManagement.Entity
         /// </summary>
         public int Revision { get; private set; }
 
+        /// <summary>When an administrator decided on this version, and whether they approved it. Not set by a complaint taking a course down.</summary>
+        public DateTime? ReviewedAt { get; private set; }
+        public bool? ReviewApproved { get; private set; }
+
+        // Changes to the details of the course made in this version: they replace the course's own once the version is approved
+        public string? PendingTitle { get; private set; }
+        public string? PendingDescription { get; private set; }
+        public string? PendingPrerequisites { get; private set; }
+        public string? PendingLearningOutcomes { get; private set; }
+        public Guid? PendingGradeID { get; private set; }
+        public Guid? PendingSubjectID { get; private set; }
+        public string? PendingThumbnailName { get; private set; }
+
+        public bool HasPendingDetails => PendingTitle != null;
+        public bool HasPendingChanges => HasPendingDetails || PendingThumbnailName != null;
+
         // EF Core calls this constructor and then fills the properties
         protected CourseVersion() { }
 
@@ -58,6 +74,35 @@ namespace Domain.CourseManagement.Entity
         public bool IsOpen =>
             Status is CourseVersionStatus.Draft or CourseVersionStatus.InReview
             || (Status == CourseVersionStatus.Rejected && PublishedAt == null);
+
+        internal void MarkReviewed(DateTime at, bool approved)
+        {
+            ReviewedAt = at;
+            ReviewApproved = approved;
+        }
+
+        internal void SetPendingDetails(string title, string description, string? prerequisites, string? learningOutcomes, Guid gradeId, Guid subjectId)
+        {
+            PendingTitle = title;
+            PendingDescription = description;
+            PendingPrerequisites = prerequisites;
+            PendingLearningOutcomes = learningOutcomes;
+            PendingGradeID = gradeId;
+            PendingSubjectID = subjectId;
+        }
+
+        internal void SetPendingThumbnail(string thumbnailName) => PendingThumbnailName = thumbnailName;
+
+        internal void ClearPending()
+        {
+            PendingTitle = null;
+            PendingDescription = null;
+            PendingPrerequisites = null;
+            PendingLearningOutcomes = null;
+            PendingGradeID = null;
+            PendingSubjectID = null;
+            PendingThumbnailName = null;
+        }
 
         /// <summary>The content of the version was changed.</summary>
         internal void Touch() => Revision++;

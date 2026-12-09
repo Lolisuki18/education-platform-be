@@ -21,9 +21,15 @@ namespace Domain.EnrollmentManagement.Aggregate
             Guid courseId,
             CancellationToken cancellationToken = default);
 
+        /// <summary>Students who started learning and are still on a version other than <paramref name="currentVersionId"/>.</summary>
+        Task<List<Guid>> GetStudentsStillOnOlderVersion(Guid courseId, Guid currentVersionId, CancellationToken cancellationToken = default);
+
         // Get student statistics across enrollments
         Task<Enrollment?> GetEnrollmentStatistic(Guid enrollmentId, CancellationToken cancellationToken = default);
 
+
+        /// <summary>What <see cref="MigrateToLiveVersion"/> would do to the student's progress, without doing it.</summary>
+        Task<Domain.EnrollmentManagement.ValueObject.UpgradePreview> PreviewUpgrade(Guid enrollmentId, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Moves the enrollment to the version of its course that is on sale, keeping the progress on what both versions have.
