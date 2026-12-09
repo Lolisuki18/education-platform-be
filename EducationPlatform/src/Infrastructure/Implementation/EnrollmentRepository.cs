@@ -92,6 +92,18 @@ namespace Infrastructure.Implementation
                 .ToListAsync(cancellationToken);
         }
 
+        public async Task<List<Guid>> GetStudentsStillOnOlderVersion(Guid courseId, Guid currentVersionId, CancellationToken cancellationToken = default)
+        {
+            return await context.Enrollments
+                .AsNoTracking()
+                .Where(e => e.CourseID == courseId
+                            && e.CourseVersionID != currentVersionId
+                            && e.CourseProgress.ChapterProgresses.Any())
+                .Select(e => e.StudentID)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+        }
+
         public async Task UpsertLessonProgress(Guid enrollmentId, Guid chapterId, Guid lessonId, bool isCompleted, CancellationToken cancellationToken = default)
         {
             var (enrollment, cp, structure) = await LoadProgressAsync(enrollmentId, cancellationToken);
@@ -182,6 +194,18 @@ namespace Infrastructure.Implementation
         {
             var (enrollment, cp, _) = await LoadProgressAsync(enrollmentId, cancellationToken);
 
+            var liveVersionId = await FindVersionToMoveToAsync(enrollment, cancellationToken);
+
+            var map = await BuildContentMapAsync(enrollment.CourseVersionID, liveVersionId, cancellationToken);
+            enrollment.MoveToVersion(liveVersionId, map);
+
+            // The rate is now measured against the new version
+            Recalculate(enrollment, cp, await LoadStructureAsync(liveVersionId, cancellationToken));
+        }
+
+        /// <summary>The version on sale, when the enrollment is not on it already.</summary>
+        private async Task<Guid> FindVersionToMoveToAsync(Enrollment enrollment, CancellationToken cancellationToken)
+        {
             var liveVersionId = await context.Set<Domain.CourseManagement.Entity.CourseVersion>().AsNoTracking()
                 .Where(v => v.CourseID == enrollment.CourseID && v.Status == Domain.CourseManagement.Enum.CourseVersionStatus.Published)
                 .Select(v => v.CourseVersionID)
@@ -192,11 +216,73 @@ namespace Infrastructure.Implementation
             if (liveVersionId == enrollment.CourseVersionID)
                 throw new BadRequestException("You are already on the latest version of this course.");
 
-            var map = await BuildContentMapAsync(enrollment.CourseVersionID, liveVersionId, cancellationToken);
-            enrollment.MoveToVersion(liveVersionId, map);
+            return liveVersionId;
+        }
 
-            // The rate is now measured against the new version
-            Recalculate(enrollment, cp, await LoadStructureAsync(liveVersionId, cancellationToken));
+        public async Task<Domain.EnrollmentManagement.ValueObject.UpgradePreview> PreviewUpgrade(Guid enrollmentId, CancellationToken cancellationToken = default)
+        {
+            var enrollment = await context.Enrollments.AsNoTracking()
+                .FirstOrDefaultAsync(e => e.EnrollmentID == enrollmentId, cancellationToken)
+                ?? throw new NotFoundException("Enrollment not found");
+
+            var toVersionId = await FindVersionToMoveToAsync(enrollment, cancellationToken);
+            var map = await BuildContentMapAsync(enrollment.CourseVersionID, toVersionId, cancellationToken);
+
+            async Task<List<(Guid LessonID, string Title)>> LessonsOf(Guid versionId) =>
+                (await context.Lessons.AsNoTracking()
+                    .Where(l => context.Chapters.Any(c => c.ChapterID == l.ChapterID && c.CourseVersionID == versionId))
+                    .Select(l => new { l.LessonID, l.Title })
+                    .ToListAsync(cancellationToken))
+                .Select(l => (l.LessonID, l.Title))
+                .ToList();
+
+            var oldLessons = await LessonsOf(enrollment.CourseVersionID);
+            var newLessons = await LessonsOf(toVersionId);
+
+            var progress = await context.CourseProgresses.AsNoTracking()
+                .Where(c => c.EnrollmentID == enrollmentId)
+                .SelectMany(c => c.ChapterProgresses)
+                .SelectMany(ch => ch.LessonProgresses)
+                .Select(lp => new { lp.LessonID, lp.IsCompleted, Quizzes = lp.QuizProgresses.Select(q => q.QuizID).ToList() })
+                .ToListAsync(cancellationToken);
+            var progressByLesson = progress.ToDictionary(p => p.LessonID);
+
+            Domain.EnrollmentManagement.ValueObject.UpgradeLesson Describe(Guid id, string title) =>
+                new(id, title, progressByLesson.TryGetValue(id, out var p) && p.IsCompleted);
+
+            var removed = oldLessons.Where(l => !map.Lessons.ContainsKey(l.LessonID)).Select(l => Describe(l.LessonID, l.Title)).ToList();
+            var mappedTargets = map.Lessons.Values.ToHashSet();
+            var added = newLessons.Where(l => !mappedTargets.Contains(l.LessonID)).Select(l => new Domain.EnrollmentManagement.ValueObject.UpgradeLesson(l.LessonID, l.Title, false)).ToList();
+
+            var redo = oldLessons
+                .Where(l => map.Lessons.ContainsKey(l.LessonID)
+                            && progressByLesson.TryGetValue(l.LessonID, out var p)
+                            && p.IsCompleted
+                            && p.Quizzes.Any(map.ChangedQuizzes.Contains))
+                .Select(l => Describe(l.LessonID, l.Title))
+                .ToList();
+            var redoIds = redo.Select(r => r.LessonID).ToHashSet();
+
+            var kept = oldLessons.Count(l => map.Lessons.ContainsKey(l.LessonID)
+                                             && progressByLesson.TryGetValue(l.LessonID, out var p) && p.IsCompleted
+                                             && !redoIds.Contains(l.LessonID));
+
+            var currentRate = await context.CourseProgresses.AsNoTracking()
+                .Where(c => c.EnrollmentID == enrollmentId)
+                .Select(c => c.CompletionRate)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            return new Domain.EnrollmentManagement.ValueObject.UpgradePreview
+            {
+                FromVersionID = enrollment.CourseVersionID,
+                ToVersionID = toVersionId,
+                CurrentCompletionRate = currentRate,
+                ProjectedCompletionRate = newLessons.Count == 0 ? 0 : Math.Round((decimal)kept * 100 / newLessons.Count, 2),
+                KeptCompletedLessons = kept,
+                RemovedLessons = removed,
+                NewLessons = added,
+                LessonsToRedo = redo
+            };
         }
 
         private async Task<Domain.CourseManagement.ValueObject.ContentMap> BuildContentMapAsync(

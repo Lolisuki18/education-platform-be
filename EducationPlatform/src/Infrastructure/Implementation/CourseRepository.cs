@@ -44,7 +44,8 @@ namespace Infrastructure.Implementation
         {
             return await context.Set<Lesson>().AnyAsync(l => l.VideoUrl == url, cancellationToken)
                 || await context.Set<Material>().AnyAsync(m => m.Url == url, cancellationToken)
-                || await context.Courses.AnyAsync(c => c.ThumbnailName == url, cancellationToken);
+                || await context.Courses.AnyAsync(c => c.ThumbnailName == url, cancellationToken)
+                || await context.Set<CourseVersion>().AnyAsync(v => v.PendingThumbnailName == url, cancellationToken);
         }
 
         public async Task<Course?> GetCourseForReview(Guid courseId, CancellationToken cancellationToken = default)
