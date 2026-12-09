@@ -43,6 +43,14 @@ namespace API.Controllers
             return Ok(ApiResponse<EnrollmentDetailDTO>.Success(result));
         }
 
+        /// <summary>Moves the student to the version of the course on sale now; progress on what did not change is kept.</summary>
+        [HttpPost("{enrollmentId:guid}/upgrade")]
+        public async Task<ActionResult<ApiResponse>> Upgrade(Guid enrollmentId)
+        {
+            await mediator.Send(new UpgradeEnrollmentCommand { EnrollmentID = enrollmentId }, HttpContext.RequestAborted);
+            return Ok(ApiResponse.Success("You are now on the latest version of the course."));
+        }
+
         [HttpPost("progress/lesson")]
         public async Task<ActionResult<ApiResponse>> UpdateLessonProgress([FromBody] UpdateLessonProgressCommand command)
         {

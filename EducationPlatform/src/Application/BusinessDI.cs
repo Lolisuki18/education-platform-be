@@ -23,6 +23,7 @@ namespace Application
             services.AddValidatorsFromAssembly(typeof(ApplicationDI).Assembly);
 
             // Register services
+            services.AddScoped<Features.Courses.Editing.ReleasedFileCleaner>();
 
 
             return services;

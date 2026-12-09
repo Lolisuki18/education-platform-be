@@ -1,0 +1,177 @@
+using API.Models.Common;
+using Application.Features.Courses.Editing;
+using Asp.Versioning;
+using Mediation;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace API.Controllers
+{
+    /// <summary>
+    /// What the teacher of a course changes in the version being worked on: a draft of a published course, or a course that
+    /// was sent back. A version that is on sale, or waiting for a review, cannot be changed.
+    /// </summary>
+    [ApiController]
+    [ApiVersion("1.0")]
+    [ApiVersion("2.0")]
+    [Authorize(Roles = "Teacher")]
+    [Route("api/courses/{courseId:guid}")]
+    [Route("api/v{version:apiVersion}/courses/{courseId:guid}")]
+    public class CourseContentController : ControllerBase
+    {
+        private readonly IMediator mediator;
+
+        public CourseContentController(IMediator mediator)
+        {
+            this.mediator = mediator;
+        }
+
+        private async Task<ActionResult<ApiResponse<string>>> Done<T>(T command, string message) where T : IRequest<Unit>
+        {
+            await mediator.Send(command, HttpContext.RequestAborted);
+            return Ok(ApiResponse<string>.Success(message));
+        }
+
+        private async Task<ActionResult<ApiResponse<Guid>>> Created<T>(T command, string message) where T : IRequest<Guid>
+        {
+            var id = await mediator.Send(command, HttpContext.RequestAborted);
+            return Ok(ApiResponse<Guid>.Success(id, message));
+        }
+
+        // ----- The course itself
+        /// <summary>Title, description and the other details. Only before the course has been published.</summary>
+        [HttpPut]
+        public Task<ActionResult<ApiResponse<string>>> UpdateDetails(Guid courseId, [FromBody] UpdateCourseDetailsCommand command)
+        {
+            command.CourseID = courseId;
+            return Done(command, "Course details updated.");
+        }
+
+        /// <summary>The price applies to new orders; it can change at any time.</summary>
+        [HttpPut("price")]
+        public Task<ActionResult<ApiResponse<string>>> ChangePrice(Guid courseId, [FromBody] ChangeCoursePriceCommand command)
+        {
+            command.CourseID = courseId;
+            return Done(command, "Price updated.");
+        }
+
+        // ----- Chapters
+        [HttpPost("chapters")]
+        public Task<ActionResult<ApiResponse<Guid>>> AddChapter(Guid courseId, [FromBody] AddChapterCommand command)
+        {
+            command.CourseID = courseId;
+            return Created(command, "Chapter added.");
+        }
+
+        [HttpPut("chapters/{chapterId:guid}")]
+        public Task<ActionResult<ApiResponse<string>>> UpdateChapter(Guid courseId, Guid chapterId, [FromBody] UpdateChapterCommand command)
+        {
+            command.CourseID = courseId;
+            command.ChapterID = chapterId;
+            return Done(command, "Chapter updated.");
+        }
+
+        [HttpDelete("chapters/{chapterId:guid}")]
+        public Task<ActionResult<ApiResponse<string>>> RemoveChapter(Guid courseId, Guid chapterId) =>
+            Done(new RemoveChapterCommand { CourseID = courseId, ChapterID = chapterId }, "Chapter removed.");
+
+        [HttpPut("chapters/order")]
+        public Task<ActionResult<ApiResponse<string>>> ReorderChapters(Guid courseId, [FromBody] ReorderChaptersCommand command)
+        {
+            command.CourseID = courseId;
+            return Done(command, "Chapters reordered.");
+        }
+
+        // ----- Lessons
+        [HttpPost("chapters/{chapterId:guid}/lessons")]
+        public Task<ActionResult<ApiResponse<Guid>>> AddLesson(Guid courseId, Guid chapterId, [FromBody] AddLessonCommand command)
+        {
+            command.CourseID = courseId;
+            command.ChapterID = chapterId;
+            return Created(command, "Lesson added.");
+        }
+
+        [HttpPut("chapters/{chapterId:guid}/lessons/order")]
+        public Task<ActionResult<ApiResponse<string>>> ReorderLessons(Guid courseId, Guid chapterId, [FromBody] ReorderLessonsCommand command)
+        {
+            command.CourseID = courseId;
+            command.ChapterID = chapterId;
+            return Done(command, "Lessons reordered.");
+        }
+
+        [HttpPut("lessons/{lessonId:guid}")]
+        public Task<ActionResult<ApiResponse<string>>> UpdateLesson(Guid courseId, Guid lessonId, [FromBody] UpdateLessonCommand command)
+        {
+            command.CourseID = courseId;
+            command.LessonID = lessonId;
+            return Done(command, "Lesson updated.");
+        }
+
+        [HttpDelete("lessons/{lessonId:guid}")]
+        public Task<ActionResult<ApiResponse<string>>> RemoveLesson(Guid courseId, Guid lessonId) =>
+            Done(new RemoveLessonCommand { CourseID = courseId, LessonID = lessonId }, "Lesson removed.");
+
+        // ----- Quizzes
+        [HttpPost("lessons/{lessonId:guid}/quizzes")]
+        public Task<ActionResult<ApiResponse<Guid>>> AddQuiz(Guid courseId, Guid lessonId, [FromBody] AddQuizCommand command)
+        {
+            command.CourseID = courseId;
+            command.LessonID = lessonId;
+            return Created(command, "Quiz added.");
+        }
+
+        [HttpPut("quizzes/{quizId:guid}")]
+        public Task<ActionResult<ApiResponse<string>>> UpdateQuiz(Guid courseId, Guid quizId, [FromBody] UpdateQuizCommand command)
+        {
+            command.CourseID = courseId;
+            command.QuizID = quizId;
+            return Done(command, "Quiz updated.");
+        }
+
+        [HttpDelete("quizzes/{quizId:guid}")]
+        public Task<ActionResult<ApiResponse<string>>> RemoveQuiz(Guid courseId, Guid quizId) =>
+            Done(new RemoveQuizCommand { CourseID = courseId, QuizID = quizId }, "Quiz removed.");
+
+        // ----- Materials
+        [HttpPost("lessons/{lessonId:guid}/materials")]
+        public Task<ActionResult<ApiResponse<Guid>>> AddMaterial(Guid courseId, Guid lessonId, [FromBody] AddMaterialCommand command)
+        {
+            command.CourseID = courseId;
+            command.LessonID = lessonId;
+            return Created(command, "Material added.");
+        }
+
+        [HttpPut("materials/{materialId:guid}")]
+        public Task<ActionResult<ApiResponse<string>>> UpdateMaterial(Guid courseId, Guid materialId, [FromBody] UpdateMaterialCommand command)
+        {
+            command.CourseID = courseId;
+            command.MaterialID = materialId;
+            return Done(command, "Material updated.");
+        }
+
+        [HttpDelete("materials/{materialId:guid}")]
+        public Task<ActionResult<ApiResponse<string>>> RemoveMaterial(Guid courseId, Guid materialId) =>
+            Done(new RemoveMaterialCommand { CourseID = courseId, MaterialID = materialId }, "Material removed.");
+
+        // ----- Assignments
+        [HttpPost("lessons/{lessonId:guid}/assignments")]
+        public Task<ActionResult<ApiResponse<Guid>>> AddAssignment(Guid courseId, Guid lessonId, [FromBody] AddAssignmentCommand command)
+        {
+            command.CourseID = courseId;
+            command.LessonID = lessonId;
+            return Created(command, "Assignment added.");
+        }
+
+        [HttpPut("assignments/{assignmentId:guid}")]
+        public Task<ActionResult<ApiResponse<string>>> UpdateAssignment(Guid courseId, Guid assignmentId, [FromBody] UpdateAssignmentCommand command)
+        {
+            command.CourseID = courseId;
+            command.AssignmentID = assignmentId;
+            return Done(command, "Assignment updated.");
+        }
+
+        [HttpDelete("assignments/{assignmentId:guid}")]
+        public Task<ActionResult<ApiResponse<string>>> RemoveAssignment(Guid courseId, Guid assignmentId) =>
+            Done(new RemoveAssignmentCommand { CourseID = courseId, AssignmentID = assignmentId }, "Assignment removed.");
+    }
+}

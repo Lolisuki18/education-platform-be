@@ -165,6 +165,16 @@ Các sự kiện sau được ghi log có cấu trúc (`Security event {Security
 - Không cho xoá khi: còn đơn đang chờ thanh toán, giáo viên còn khoá học đã xuất bản (admin phải gỡ trước), hoặc là admin cuối cùng (HTTP 409).
 - Còn được giữ lại có chủ đích: đơn hàng (nghĩa vụ kế toán), nội dung đánh giá và khiếu nại (hiển thị dưới tên "Deleted user").
 
+### 📚 Phiên bản nội dung khóa học
+
+Nội dung khóa (chương, bài, quiz, tài liệu, bài tập) được chia thành các **phiên bản**. Bản đang bán không bao giờ bị sửa trực tiếp; giáo viên sửa trên bản nháp:
+
+1. `POST /api/courses/{id}/draft` tạo bản nháp (bản sao của bản đang bán), khóa vẫn bán bình thường.
+2. Sửa bằng các endpoint trong `CourseContentController` (`/api/courses/{id}/chapters`, `/lessons`, `/quizzes`, `/materials`, `/assignments`, `PUT .../price`). Thông tin mô tả chỉ đổi được trước khi khóa được duyệt lần đầu; giá đổi được bất cứ lúc nào.
+3. `POST /api/courses/{id}/submit` nộp duyệt. Admin duyệt đạt thì bản nháp thành bản đang bán, bản cũ thành `Superseded`; bị từ chối thì khóa đang bán không bị ảnh hưởng, giáo viên sửa tiếp và nộp lại.
+
+Học viên được ghim vào phiên bản lúc ghi danh nên tiến độ không đổi khi giáo viên phát hành bản mới. `GET /api/enrollments/{id}` trả `newerVersionAvailable`; học viên chủ động gọi `POST /api/enrollments/{id}/upgrade` để chuyển sang bản đang bán, tiến độ ở phần hai bản cùng có được giữ, phần bị xóa thì bỏ, tỷ lệ hoàn thành tính lại theo bản mới. Video/tài liệu bị xóa hoặc thay trong bản nháp được xóa khỏi storage ngay nếu không phiên bản nào còn dùng. `CourseVersionCleanupService` mỗi 24 giờ xóa các bản `Superseded` không còn học viên nào ghim, cùng các file video/tài liệu mà không phiên bản nào còn dùng.
+
 ### 🔀 Phiên bản API
 
 Mọi endpoint truy cập được qua `/api/...` (như trước đây, = v1), `/api/v1/...` và `/api/v2/...`. Swagger có hai tài liệu: `/swagger/v1/swagger.json` và `/swagger/v2/swagger.json`.
