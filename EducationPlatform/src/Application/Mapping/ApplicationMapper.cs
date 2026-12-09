@@ -83,6 +83,7 @@ namespace Application.Mapping
         public static partial ChapterProgressDTO? ToDto(ChapterProgress? source);
         public static partial CourseProgressDTO? ToDto(CourseProgress? source);
         public static partial EnrollmentDTO? ToDto(Enrollment? source);
+        [MapperIgnoreTarget(nameof(EnrollmentDetailDTO.NewerVersionAvailable))]
         public static partial EnrollmentDetailDTO? ToDetailDto(Enrollment? source);
     }
 }

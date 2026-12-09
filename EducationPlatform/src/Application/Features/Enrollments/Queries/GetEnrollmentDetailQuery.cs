@@ -60,6 +60,9 @@ namespace Application.Features.Enrollments.Queries.GetEnrollmentDetail
                 dto.Course.ViewingVersionID = enrollment.CourseVersionID;
             }
 
+            var live = enrollment.Course?.LiveVersion;
+            dto.NewerVersionAvailable = live != null && live.CourseVersionID != enrollment.CourseVersionID;
+
             // The answers must not travel to the student: they are in every copy of the course the DTO carries
             dto.HideCorrectAnswers();
 
