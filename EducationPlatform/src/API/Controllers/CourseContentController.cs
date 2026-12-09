@@ -82,6 +82,11 @@ namespace API.Controllers
             return Done(command, "Price updated.");
         }
 
+        /// <summary>Gives up the new version being worked on; the version on sale stays as it is.</summary>
+        [HttpDelete("draft")]
+        public Task<ActionResult<ApiResponse<string>>> DiscardDraft(Guid courseId) =>
+            Done(new DiscardDraftCommand { CourseID = courseId }, "Draft discarded.");
+
         // ----- Chapters
         [HttpPost("chapters")]
         public Task<ActionResult<ApiResponse<Guid>>> AddChapter(Guid courseId, [FromBody] AddChapterCommand command)

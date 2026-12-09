@@ -258,6 +258,33 @@ namespace API.Controllers
             return Ok(ApiResponse<Guid>.Success(versionId));
         }
 
+        /// <summary>
+        /// What a version changes against another (default: the one waiting for a review, or being worked on, against the one on sale).
+        /// Administrators, and the teacher of the course.
+        /// </summary>
+        [Authorize(Roles = "Admin,Teacher")]
+        [HttpGet("{id:guid}/versions/diff")]
+        public async Task<ActionResult<ApiResponse<Domain.CourseManagement.ValueObject.CourseVersionDiff>>> VersionDiff(
+            Guid id, [FromQuery] Guid? from = null, [FromQuery] Guid? to = null)
+        {
+            var result = await mediator.Send(new Application.Features.Courses.Queries.GetVersionDiff.GetCourseVersionDiffQuery
+            {
+                CourseID = id,
+                FromVersionID = from,
+                ToVersionID = to
+            }, HttpContext.RequestAborted);
+            return Ok(ApiResponse<Domain.CourseManagement.ValueObject.CourseVersionDiff>.Success(result));
+        }
+
+        /// <summary>How course versions are doing: waiting for review, review time, rejections, students on an old version.</summary>
+        [Authorize(Roles = "Admin")]
+        [HttpGet("versions/stats")]
+        public async Task<ActionResult<ApiResponse<Application.Features.Courses.Queries.GetVersionStats.CourseVersionStatsDTO>>> VersionStats()
+        {
+            var result = await mediator.Send(new Application.Features.Courses.Queries.GetVersionStats.GetCourseVersionStatsQuery(), HttpContext.RequestAborted);
+            return Ok(ApiResponse<Application.Features.Courses.Queries.GetVersionStats.CourseVersionStatsDTO>.Success(result));
+        }
+
         /// <summary>Sends the draft of a new version to the administrators.</summary>
         [Authorize(Roles = "Teacher")]
         [HttpPost("{id:guid}/submit")]
