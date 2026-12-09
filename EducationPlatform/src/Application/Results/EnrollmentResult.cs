@@ -24,6 +24,9 @@ namespace Application.Results
         public Guid CourseID { get; set; }
         public CourseProgressDTO CourseProgress { get; set; } = new CourseProgressDTO();
         public CourseDetailDTO Course { get; set; } = new CourseDetailDTO();
+
+        /// <summary>The course has a newer version on sale than the one this student learns from (see POST enrollments/{id}/upgrade).</summary>
+        public bool NewerVersionAvailable { get; set; }
     }
 
     public class CourseProgressDTO

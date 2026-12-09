@@ -45,6 +45,9 @@ namespace Domain.CourseManagement.Aggregate
             Guid courseId,
             CancellationToken cancellationToken = default);
 
+        /// <summary>True while a lesson video, a material or a course thumbnail still points at this file.</summary>
+        Task<bool> IsFileInUse(string url, CancellationToken cancellationToken = default);
+
         /// <summary>The course with its versions, chapters and violated policies, tracked so that a review is saved as a whole.</summary>
         Task<Course?> GetCourseForReview(
             Guid courseId,

@@ -61,10 +61,55 @@ namespace Domain.CourseManagement.Entity
         }
 
         #region Methods
+        public void Update(string title, string? description)
+        {
+            if (string.IsNullOrWhiteSpace(title))
+                throw new DomainException("Chapter title is required");
+
+            Title = title.Trim();
+            Description = description?.Trim();
+        }
+
+        internal void SetOrder(int order) => Order = order;
+
+        public Lesson? FindLesson(Guid lessonId) => lessons.FirstOrDefault(l => l.LessonID == lessonId);
+
+        /// <summary>Removes a lesson (with its quizzes, materials and assignments) and numbers the others again.</summary>
+        public bool RemoveLesson(Guid lessonId)
+        {
+            var removed = lessons.RemoveAll(l => l.LessonID == lessonId) > 0;
+            if (removed)
+                Renumber();
+            return removed;
+        }
+
+        /// <summary>Puts the lessons in the given order, which must name every lesson of the chapter exactly once.</summary>
+        public void ReorderLessons(IReadOnlyList<Guid> orderedLessonIds)
+        {
+            if (orderedLessonIds.Count != lessons.Count || orderedLessonIds.Distinct().Count() != lessons.Count
+                || lessons.Any(l => !orderedLessonIds.Contains(l.LessonID)))
+                throw new DomainException("The new order must list every lesson of the chapter exactly once");
+
+            for (var i = 0; i < orderedLessonIds.Count; i++)
+            {
+                lessons.First(l => l.LessonID == orderedLessonIds[i]).SetOrder(i + 1);
+            }
+            lessons.Sort((a, b) => a.Order.CompareTo(b.Order));
+        }
+
+        private void Renumber()
+        {
+            var ordered = lessons.OrderBy(l => l.Order).ToList();
+            for (var i = 0; i < ordered.Count; i++)
+            {
+                ordered[i].SetOrder(i + 1);
+            }
+        }
+
         /// <summary>A copy for a new version of the course, with all its lessons. Review notes are not carried over.</summary>
         internal Chapter CloneFor(Guid courseVersionId)
         {
-            var copy = new Chapter(Guid.NewGuid(), Description, Title, Order, CourseID, courseVersionId) { SourceChapterID = ChapterID };
+            var copy = new Chapter(Guid.NewGuid(), Description, Title, Order, CourseID, courseVersionId) { SourceChapterID = SourceChapterID ?? ChapterID };
             copy.lessons.AddRange(lessons.Select(l => l.CloneFor(copy.ChapterID)));
             return copy;
         }

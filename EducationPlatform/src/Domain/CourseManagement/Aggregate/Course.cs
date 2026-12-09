@@ -122,6 +122,172 @@ namespace Domain.CourseManagement.Aggregate
             AddDomainEvent(new Events.CourseCreatedEvent(CourseID, Title));
         }
 
+        #region Editing
+        /// <summary>The version the teacher is changing: a draft, or one sent back before it went live. Never one under review.</summary>
+        private CourseVersion EditableVersion()
+        {
+            var version = WorkingVersion
+                ?? throw new DomainException("The course has no version open for editing; start a new version first");
+
+            if (version.Status == CourseVersionStatus.InReview)
+                throw new DomainException("The version is waiting for a review and cannot be changed");
+
+            return version;
+        }
+
+        private List<Chapter> EditableChapters() => ChaptersOf(EditableVersion().CourseVersionID).OrderBy(c => c.Order).ToList();
+
+        private Chapter EditableChapter(Guid chapterId) =>
+            EditableChapters().FirstOrDefault(c => c.ChapterID == chapterId)
+            ?? throw new DomainException("The chapter does not belong to the version being edited");
+
+        private Lesson EditableLesson(Guid lessonId) =>
+            EditableChapters().Select(c => c.FindLesson(lessonId)).FirstOrDefault(l => l != null)
+            ?? throw new DomainException("The lesson does not belong to the version being edited");
+
+        /// <summary>
+        /// Title, description and the other facts shown in the catalogue. While a version is on sale they are what its
+        /// buyers saw, so they only change before the course is published.
+        /// </summary>
+        public void UpdateDetails(string title, string description, string thumbnailName, string prerequisites, string learningOutcomes, Guid gradeId, Guid subjectId)
+        {
+            EditableVersion();
+
+            if (LiveVersion != null)
+                throw new DomainException("The details of a course that is on sale cannot be changed in a new version");
+
+            if (string.IsNullOrWhiteSpace(title))
+                throw new DomainException("Title is required");
+
+            if (string.IsNullOrWhiteSpace(description))
+                throw new DomainException("Description is required");
+
+            if (gradeId == Guid.Empty || subjectId == Guid.Empty)
+                throw new DomainException("Grade and subject are required");
+
+            Title = title.Trim();
+            Description = description.Trim();
+            ThumbnailName = string.IsNullOrWhiteSpace(thumbnailName) ? ThumbnailName : thumbnailName;
+            Prerequisites = prerequisites?.Trim();
+            LearningOutcomes = learningOutcomes?.Trim();
+            GradeID = gradeId;
+            SubjectID = subjectId;
+        }
+
+        /// <summary>The price applies to new orders only, so it can change at any time.</summary>
+        public void ChangePrice(decimal? price)
+        {
+            Price = price.HasValue ? CoursePrice.Paid(price.Value) : CoursePrice.Free();
+        }
+
+        public Chapter AppendChapter(string title, string? description)
+        {
+            var chapters = EditableChapters();
+            return AddChapter(title, description ?? string.Empty, (chapters.Count == 0 ? 0 : chapters.Max(c => c.Order)) + 1);
+        }
+
+        public void ChangeChapter(Guid chapterId, string title, string? description) =>
+            EditableChapter(chapterId).Update(title, description);
+
+        public void DropChapter(Guid chapterId)
+        {
+            var chapter = EditableChapter(chapterId);
+            chapters.Remove(chapter);
+
+            var remaining = EditableChapters();
+            for (var i = 0; i < remaining.Count; i++)
+            {
+                remaining[i].SetOrder(i + 1);
+            }
+        }
+
+        /// <summary>Puts the chapters in the given order, which must name every chapter of the version exactly once.</summary>
+        public void ReorderChapters(IReadOnlyList<Guid> orderedChapterIds)
+        {
+            var current = EditableChapters();
+            if (orderedChapterIds.Count != current.Count || orderedChapterIds.Distinct().Count() != current.Count
+                || current.Any(c => !orderedChapterIds.Contains(c.ChapterID)))
+                throw new DomainException("The new order must list every chapter of the version exactly once");
+
+            for (var i = 0; i < orderedChapterIds.Count; i++)
+            {
+                current.First(c => c.ChapterID == orderedChapterIds[i]).SetOrder(i + 1);
+            }
+        }
+
+        public Lesson AppendLesson(Guid chapterId, string title, string objectives, string description, string videoUrl) =>
+            EditableChapter(chapterId).AddLesson(title, objectives, description, videoUrl);
+
+        public void ChangeLesson(Guid lessonId, string title, string objectives, string description, string videoUrl) =>
+            EditableLesson(lessonId).Update(title, objectives, description, videoUrl);
+
+        public void DropLesson(Guid lessonId)
+        {
+            var chapter = EditableChapters().FirstOrDefault(c => c.FindLesson(lessonId) != null)
+                ?? throw new DomainException("The lesson does not belong to the version being edited");
+            chapter.RemoveLesson(lessonId);
+        }
+
+        public void ReorderLessons(Guid chapterId, IReadOnlyList<Guid> orderedLessonIds) =>
+            EditableChapter(chapterId).ReorderLessons(orderedLessonIds);
+
+        public Quiz AppendQuiz(Guid lessonId, string question, string? note, QuizType type, IEnumerable<string>? answers, IEnumerable<string>? options, bool? trueOrFalse)
+        {
+            var quiz = EditableLesson(lessonId).AddQuiz(question, note);
+            quiz.AddAnswer(type, answers, options, trueOrFalse);
+            return quiz;
+        }
+
+        public void ChangeQuiz(Guid quizId, string question, string? note, QuizType type, IEnumerable<string>? answers, IEnumerable<string>? options, bool? trueOrFalse)
+        {
+            var quiz = EditableChapters().SelectMany(c => c.Lessons).Select(l => l.FindQuiz(quizId)).FirstOrDefault(q => q != null)
+                ?? throw new DomainException("The quiz does not belong to the version being edited");
+            quiz.Update(question, note);
+            quiz.AddAnswer(type, answers, options, trueOrFalse);
+        }
+
+        public void DropQuiz(Guid quizId)
+        {
+            var lesson = EditableChapters().SelectMany(c => c.Lessons).FirstOrDefault(l => l.FindQuiz(quizId) != null)
+                ?? throw new DomainException("The quiz does not belong to the version being edited");
+            lesson.RemoveQuiz(quizId);
+        }
+
+        public Material AppendMaterial(Guid lessonId, string name, string description, string url, MaterialType type) =>
+            EditableLesson(lessonId).AddMaterial(name, description, url, type);
+
+        public void ChangeMaterial(Guid materialId, string name, string description, string url, MaterialType type)
+        {
+            var material = EditableChapters().SelectMany(c => c.Lessons).Select(l => l.FindMaterial(materialId)).FirstOrDefault(m => m != null)
+                ?? throw new DomainException("The material does not belong to the version being edited");
+            material.Update(name, description, url, type);
+        }
+
+        public void DropMaterial(Guid materialId)
+        {
+            var lesson = EditableChapters().SelectMany(c => c.Lessons).FirstOrDefault(l => l.FindMaterial(materialId) != null)
+                ?? throw new DomainException("The material does not belong to the version being edited");
+            lesson.RemoveMaterial(materialId);
+        }
+
+        public Assignment AppendAssignment(Guid lessonId, string title, string description, int maxScore) =>
+            EditableLesson(lessonId).AddAssignment(title, description, maxScore);
+
+        public void ChangeAssignment(Guid assignmentId, string title, string description, int maxScore)
+        {
+            var assignment = EditableChapters().SelectMany(c => c.Lessons).Select(l => l.FindAssignment(assignmentId)).FirstOrDefault(a => a != null)
+                ?? throw new DomainException("The assignment does not belong to the version being edited");
+            assignment.Update(title, description, maxScore);
+        }
+
+        public void DropAssignment(Guid assignmentId)
+        {
+            var lesson = EditableChapters().SelectMany(c => c.Lessons).FirstOrDefault(l => l.FindAssignment(assignmentId) != null)
+                ?? throw new DomainException("The assignment does not belong to the version being edited");
+            lesson.RemoveAssignment(assignmentId);
+        }
+        #endregion
+
         /// <summary>
         /// Starts a new version as a copy of the latest one that was published, for the teacher to change without touching
         /// what students are learning from. A course has at most one version being worked on.

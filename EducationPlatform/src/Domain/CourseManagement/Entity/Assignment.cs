@@ -19,6 +19,19 @@ namespace Domain.CourseManagement.Entity
         protected Assignment() { }
 #pragma warning restore CS8618
 
+        internal void Update(string title, string description, int maxScore)
+        {
+            if (string.IsNullOrWhiteSpace(title))
+                throw new Domain.Exceptions.DomainException("Assignment title is required");
+
+            if (maxScore <= 0)
+                throw new Domain.Exceptions.DomainException("Assignment max score must be greater than zero");
+
+            Title = title.Trim();
+            Description = description?.Trim() ?? string.Empty;
+            MaxScore = maxScore;
+        }
+
         internal Assignment CloneFor(Guid lessonId) => new(Guid.NewGuid(), Title, Description, MaxScore, lessonId);
 
         public Assignment(
