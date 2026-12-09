@@ -1,4 +1,5 @@
 using Domain.CourseManagement.Entity;
+using Domain.CourseManagement.ValueObject;
 using Domain.Exceptions;
 
 namespace Domain.EnrollmentManagement.Entity
@@ -41,6 +42,19 @@ namespace Domain.EnrollmentManagement.Entity
             ChapterProgressID = chapterProgressId;
             CourseProgressID = courseProgressId;
             ChapterID = chapterId;
+        }
+
+        /// <summary>Follows the chapter into another version of the course; progress on lessons it no longer has is dropped.</summary>
+        internal void MoveTo(Guid chapterId, ContentMap map)
+        {
+            ChapterID = chapterId;
+            foreach (var lesson in lessonProgresses.ToList())
+            {
+                if (map.Lessons.TryGetValue(lesson.LessonID, out var newLessonId))
+                    lesson.MoveTo(newLessonId, map);
+                else
+                    lessonProgresses.Remove(lesson);
+            }
         }
 
         public LessonProgress AddLessonProgress(Guid lessonId)

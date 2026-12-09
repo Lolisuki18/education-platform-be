@@ -1,3 +1,4 @@
+using Domain.CourseManagement.ValueObject;
 using Domain.Exceptions;
 
 namespace Domain.EnrollmentManagement.Entity
@@ -35,6 +36,18 @@ namespace Domain.EnrollmentManagement.Entity
         }
 
         #region Methods
+        /// <summary>Carries the progress over to another version: what it has no counterpart for is dropped.</summary>
+        internal void MoveTo(ContentMap map)
+        {
+            foreach (var chapter in chapterProgresses.ToList())
+            {
+                if (map.Chapters.TryGetValue(chapter.ChapterID, out var newChapterId))
+                    chapter.MoveTo(newChapterId, map);
+                else
+                    chapterProgresses.Remove(chapter);
+            }
+        }
+
         public ChapterProgress AddChapterProgress(Guid chapterId)
         {
             var chapterProgress = new ChapterProgress(Guid.NewGuid(), CourseProgressID, chapterId);

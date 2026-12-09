@@ -25,6 +25,12 @@ namespace Domain.EnrollmentManagement.Aggregate
         Task<Enrollment?> GetEnrollmentStatistic(Guid enrollmentId, CancellationToken cancellationToken = default);
 
 
+        /// <summary>
+        /// Moves the enrollment to the version of its course that is on sale, keeping the progress on what both versions have.
+        /// Must run inside a transaction (it locks the enrollment).
+        /// </summary>
+        Task MigrateToLiveVersion(Guid enrollmentId, CancellationToken cancellationToken = default);
+
         // Upsert lesson progress (handles chapters internally)
         Task UpsertLessonProgress(Guid enrollmentId, Guid chapterId, Guid lessonId, bool isCompleted, CancellationToken cancellationToken = default);
 

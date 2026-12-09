@@ -1,4 +1,5 @@
 using Domain.CourseManagement.Entity;
+using Domain.CourseManagement.ValueObject;
 using Domain.Exceptions;
 
 namespace Domain.EnrollmentManagement.Entity
@@ -54,6 +55,19 @@ namespace Domain.EnrollmentManagement.Entity
         }
 
         #region Methods
+        /// <summary>Follows the lesson into another version of the course; quiz results of quizzes it no longer has are dropped.</summary>
+        internal void MoveTo(Guid lessonId, ContentMap map)
+        {
+            LessonID = lessonId;
+            foreach (var quiz in quizProgresses.ToList())
+            {
+                if (map.Quizzes.TryGetValue(quiz.QuizID, out var newQuizId))
+                    quiz.MoveTo(newQuizId);
+                else
+                    quizProgresses.Remove(quiz);
+            }
+        }
+
         public void MarkCompleted()
         {
             IsCompleted = true;
