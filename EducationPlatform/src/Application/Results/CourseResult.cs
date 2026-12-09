@@ -60,6 +60,9 @@ namespace Application.Results
         public DateTime? SubmittedAt { get; set; }
         public DateTime? RejectedAt { get; set; }
         public DateTime? PublishedAt { get; set; }
+
+        /// <summary>Send it back as <c>If-Match</c> when changing the content, so a change made from an outdated view is refused.</summary>
+        public int Revision { get; set; }
     }
 
     public class ComplaintDTO

@@ -22,6 +22,12 @@ namespace Domain.CourseManagement.Entity
         public DateTime? RejectedAt { get; private set; }
         public DateTime? PublishedAt { get; private set; }
 
+        /// <summary>
+        /// Counts the changes made to this version. It is a concurrency token: two people changing the same version at the same
+        /// time cannot both be saved, and an editor can say which revision they were looking at.
+        /// </summary>
+        public int Revision { get; private set; }
+
         // EF Core calls this constructor and then fills the properties
         protected CourseVersion() { }
 
@@ -53,8 +59,12 @@ namespace Domain.CourseManagement.Entity
             Status is CourseVersionStatus.Draft or CourseVersionStatus.InReview
             || (Status == CourseVersionStatus.Rejected && PublishedAt == null);
 
+        /// <summary>The content of the version was changed.</summary>
+        internal void Touch() => Revision++;
+
         internal void Submit(DateTime at)
         {
+            Revision++;
             Status = CourseVersionStatus.InReview;
             SubmittedAt = at;
             RejectedAt = null;
@@ -62,6 +72,7 @@ namespace Domain.CourseManagement.Entity
 
         internal void Reject(DateTime at, string? adminNote)
         {
+            Revision++;
             Status = CourseVersionStatus.Rejected;
             RejectedAt = at;
             AdminNote = adminNote;
@@ -69,6 +80,7 @@ namespace Domain.CourseManagement.Entity
 
         internal void Publish(DateTime at, string? adminNote)
         {
+            Revision++;
             Status = CourseVersionStatus.Published;
             PublishedAt = at;
             RejectedAt = null;

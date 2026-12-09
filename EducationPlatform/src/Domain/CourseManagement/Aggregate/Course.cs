@@ -132,6 +132,8 @@ namespace Domain.CourseManagement.Aggregate
             if (version.Status == CourseVersionStatus.InReview)
                 throw new DomainException("The version is waiting for a review and cannot be changed");
 
+            // Every change goes through here, so the revision moves with it
+            version.Touch();
             return version;
         }
 
@@ -172,6 +174,20 @@ namespace Domain.CourseManagement.Aggregate
             LearningOutcomes = learningOutcomes?.Trim();
             GradeID = gradeId;
             SubjectID = subjectId;
+        }
+
+        /// <summary>The picture of the course; like the other details, it cannot change once the course is on sale.</summary>
+        public void ChangeThumbnail(string thumbnailName)
+        {
+            EditableVersion();
+
+            if (LiveVersion != null)
+                throw new DomainException("The details of a course that is on sale cannot be changed in a new version");
+
+            if (string.IsNullOrWhiteSpace(thumbnailName))
+                throw new DomainException("Thumbnail is required");
+
+            ThumbnailName = thumbnailName.Trim();
         }
 
         /// <summary>The price applies to new orders only, so it can change at any time.</summary>
