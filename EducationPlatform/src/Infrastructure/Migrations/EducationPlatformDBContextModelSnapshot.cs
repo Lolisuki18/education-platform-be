@@ -419,10 +419,37 @@ namespace Infrastructure.Migrations
                     b.Property<int>("Number")
                         .HasColumnType("integer");
 
+                    b.Property<string>("PendingDescription")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("PendingGradeID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PendingLearningOutcomes")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PendingPrerequisites")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("PendingSubjectID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PendingThumbnailName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PendingTitle")
+                        .HasColumnType("text");
+
                     b.Property<DateTime?>("PublishedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("RejectedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool?>("ReviewApproved")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("ReviewedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("Revision")
@@ -443,6 +470,10 @@ namespace Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("IX_CourseVersions_CourseID_Open")
                         .HasFilter("\"Status\" IN (1, 4) OR (\"Status\" = 2 AND \"PublishedAt\" IS NULL)");
+
+                    b.HasIndex("PendingGradeID");
+
+                    b.HasIndex("PendingSubjectID");
 
                     b.HasIndex("CourseID", "Number")
                         .IsUnique();
@@ -1290,6 +1321,16 @@ namespace Infrastructure.Migrations
                         .HasForeignKey("CourseID")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Domain.AcademicManagement.Aggregate.Grade", null)
+                        .WithMany()
+                        .HasForeignKey("PendingGradeID")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Domain.AcademicManagement.Aggregate.Subject", null)
+                        .WithMany()
+                        .HasForeignKey("PendingSubjectID")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Domain.CourseManagement.Entity.Lesson", b =>

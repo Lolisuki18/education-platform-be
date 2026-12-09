@@ -23,6 +23,22 @@ namespace Infrastructure.Persistence.Configurations
             entity.Property(v => v.RejectedAt);
             entity.Property(v => v.PublishedAt);
             entity.Property(v => v.Revision).IsRequired().HasDefaultValue(0).IsConcurrencyToken();
+            entity.Property(v => v.ReviewedAt);
+            entity.Property(v => v.ReviewApproved);
+            entity.Property(v => v.PendingTitle);
+            entity.Property(v => v.PendingDescription);
+            entity.Property(v => v.PendingPrerequisites);
+            entity.Property(v => v.PendingLearningOutcomes);
+            entity.Property(v => v.PendingGradeID);
+            entity.Property(v => v.PendingSubjectID);
+            entity.Property(v => v.PendingThumbnailName);
+            entity.Ignore(v => v.HasPendingDetails);
+            entity.Ignore(v => v.HasPendingChanges);
+
+            entity.HasOne<Domain.AcademicManagement.Aggregate.Grade>().WithMany()
+                  .HasForeignKey(v => v.PendingGradeID).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Domain.AcademicManagement.Aggregate.Subject>().WithMany()
+                  .HasForeignKey(v => v.PendingSubjectID).OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(v => new { v.CourseID, v.Number })
                   .IsUnique();
