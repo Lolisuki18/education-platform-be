@@ -10755,6 +10755,117 @@
         }
       }
     },
+    "/api/v1/statistics/teacher/courses/{courseId}/learning": {
+      "get": {
+        "tags": [
+          "Statistics"
+        ],
+        "summary": "Where the students of one of the teacher\u0027s courses stop, and which questions they get wrong.",
+        "parameters": [
+          {
+            "name": "courseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseLearningStatsDTOApiResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseLearningStatsDTOApiResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseLearningStatsDTOApiResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/statistics/teacher/summary": {
       "get": {
         "tags": [
@@ -12268,6 +12379,27 @@
         },
         "additionalProperties": false
       },
+      "ChapterStatsDTO": {
+        "type": "object",
+        "properties": {
+          "chapterID": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "lessons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LessonStatsDTO"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "ComparisonRangeDTO": {
         "type": "object",
         "properties": {
@@ -12894,6 +13026,73 @@
           },
           "data": {
             "$ref": "#/components/schemas/CourseDetailDTO"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CourseLearningStatsDTO": {
+        "type": "object",
+        "properties": {
+          "courseID": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enrollments": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startedStudents": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "completedStudents": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "averageCompletionRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "chapters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChapterStatsDTO"
+            },
+            "nullable": true
+          },
+          "mostAbandonedLessons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LessonStatsDTO"
+            },
+            "nullable": true
+          },
+          "hardestQuizzes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizStatsDTO"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CourseLearningStatsDTOApiResponse": {
+        "type": "object",
+        "properties": {
+          "isSuccess": {
+            "type": "boolean"
+          },
+          "statusCode": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "data": {
+            "$ref": "#/components/schemas/CourseLearningStatsDTO"
           }
         },
         "additionalProperties": false
@@ -14267,6 +14466,39 @@
         },
         "additionalProperties": false
       },
+      "LessonStatsDTO": {
+        "type": "object",
+        "properties": {
+          "lessonID": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "learners": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "completed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "completionRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "quizzes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizStatsDTO"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "LoginRequestDto": {
         "type": "object",
         "properties": {
@@ -14884,6 +15116,36 @@
           },
           "quiz": {
             "$ref": "#/components/schemas/QuizDTO"
+          }
+        },
+        "additionalProperties": false
+      },
+      "QuizStatsDTO": {
+        "type": "object",
+        "properties": {
+          "quizID": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "question": {
+            "type": "string",
+            "nullable": true
+          },
+          "students": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "correctStudents": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "correctRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "averageAttempts": {
+            "type": "number",
+            "format": "double"
           }
         },
         "additionalProperties": false

@@ -68,6 +68,17 @@ namespace API.Controllers
             return Ok(ApiResponse<Application.Results.TopPerformanceDTO>.Success(data));
         }
 
+        /// <summary>Where the students of one of the teacher's courses stop, and which questions they get wrong.</summary>
+        [Authorize(Roles = "Teacher")]
+        [HttpGet("teacher/courses/{courseId:guid}/learning")]
+        public async Task<ActionResult<ApiResponse<Application.Features.Statistics.Queries.GetCourseLearningStats.CourseLearningStatsDTO>>> GetCourseLearningStats(Guid courseId)
+        {
+            var result = await mediator.Send(
+                new Application.Features.Statistics.Queries.GetCourseLearningStats.GetCourseLearningStatsQuery { CourseID = courseId },
+                HttpContext.RequestAborted);
+            return Ok(ApiResponse<Application.Features.Statistics.Queries.GetCourseLearningStats.CourseLearningStatsDTO>.Success(result));
+        }
+
         [Authorize(Roles = "Teacher")]
         [HttpGet("teacher/summary")]
         public async Task<ActionResult<ApiResponse<TeacherSummaryDTO>>> GetTeacherSummary()

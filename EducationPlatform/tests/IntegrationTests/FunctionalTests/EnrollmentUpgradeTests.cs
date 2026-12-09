@@ -83,6 +83,37 @@ namespace IntegrationTests.FunctionalTests
         }
 
         [Fact]
+        public async Task TheTeacher_SeesWhereStudentsStop_EvenWhenTheyAreOnAnOlderVersion()
+        {
+            var s = await CreateCourseWithProgressAsync();
+            await PublishNewVersionAsync(s.CourseId);
+            var teacher = await CreateAuthenticatedClientAsync("teacher@example.com", "Password123!");
+
+            using var doc = JsonDocument.Parse(await teacher.GetStringAsync($"/api/statistics/teacher/courses/{s.CourseId}/learning"));
+            var data = doc.RootElement.GetProperty("data");
+            data.GetProperty("enrollments").GetInt32().Should().Be(1);
+            data.GetProperty("startedStudents").GetInt32().Should().Be(1);
+
+            // The student is still on version 1, but A is the same lesson in version 2 (renamed), so the history carries over
+            var lessons = data.GetProperty("chapters").EnumerateArray().SelectMany(c => c.GetProperty("lessons").EnumerateArray()).ToList();
+            var renamed = lessons.Single(l => l.GetProperty("title").GetString() == "A renamed");
+            renamed.GetProperty("learners").GetInt32().Should().Be(1);
+            renamed.GetProperty("completed").GetInt32().Should().Be(1);
+            renamed.GetProperty("completionRate").GetDecimal().Should().Be(100m);
+            var quiz = renamed.GetProperty("quizzes").EnumerateArray().Single();
+            quiz.GetProperty("students").GetInt32().Should().Be(1);
+            quiz.GetProperty("correctRate").GetDecimal().Should().Be(100m);
+
+            // A lesson only the new version has, and nobody reached yet
+            lessons.Single(l => l.GetProperty("title").GetString() == "C").GetProperty("learners").GetInt32().Should().Be(0);
+            data.GetProperty("mostAbandonedLessons").EnumerateArray().Select(l => l.GetProperty("title").GetString()).Should().NotContain("C");
+
+            // Students cannot read it
+            var student = await CreateAuthenticatedClientAsync("student@example.com", "Password123!");
+            (await student.GetAsync($"/api/statistics/teacher/courses/{s.CourseId}/learning")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+
+        [Fact]
         public async Task TheTeacher_CanGoBackToAnOlderVersionThatStudentsStillUse()
         {
             var s = await CreateCourseWithProgressAsync();

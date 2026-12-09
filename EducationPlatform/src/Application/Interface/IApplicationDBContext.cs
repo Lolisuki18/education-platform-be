@@ -19,6 +19,7 @@ namespace Application.Interface
         DbSet<DuplicatePayment> DuplicatePayments { get; }
         DbSet<CourseReview> CourseReviews { get; }
         DbSet<CourseVersion> CourseVersions { get; }
+        DbSet<Chapter> Chapters { get; }
 
         // Add other sets as needed for queries
 
