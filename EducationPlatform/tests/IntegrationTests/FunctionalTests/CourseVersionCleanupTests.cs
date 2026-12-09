@@ -124,6 +124,27 @@ namespace IntegrationTests.FunctionalTests
             (await ExecuteDbContextAsync(db => service.CleanAsync(db, storage, CancellationToken.None))).Should().Be(0);
         }
 
+        [Fact]
+        public async Task AJob_RunsOnOneInstanceAtATime_AndTheLockIsFreedAfterwards()
+        {
+            const long key = 7_301_999;
+            var ranSecond = true;
+            var ranFirst = await ExecuteDbContextAsync(first => Infrastructure.Services.JobLock.RunExclusivelyAsync(first, key, async () =>
+            {
+                // Another instance (another connection) cannot take the lock while the first holds it
+                ranSecond = await ExecuteDbContextAsync(second =>
+                    Infrastructure.Services.JobLock.RunExclusivelyAsync(second, key, () => Task.CompletedTask, CancellationToken.None));
+                await Task.CompletedTask;
+            }, CancellationToken.None));
+
+            ranFirst.Should().BeTrue();
+            ranSecond.Should().BeFalse();
+
+            var again = await ExecuteDbContextAsync(db =>
+                Infrastructure.Services.JobLock.RunExclusivelyAsync(db, key, () => Task.CompletedTask, CancellationToken.None));
+            again.Should().BeTrue();
+        }
+
         private sealed class DiskStorage : IStorageService
         {
             private readonly string _root;

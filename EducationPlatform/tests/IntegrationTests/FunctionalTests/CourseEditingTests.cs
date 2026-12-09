@@ -238,6 +238,24 @@ namespace IntegrationTests.FunctionalTests
         }
 
         [Fact]
+        public async Task EveryEditOfADraft_IsInTheAuditTrail_WithTheTeacherWhoMadeIt()
+        {
+            var (teacher, courseId, _, _, _, _, draftLesson) = await StartDraftAsync();
+            var teacherId = await ExecuteDbContextAsync(db => db.Set<User>().Where(u => u.Email == "teacher@example.com").Select(u => u.UserID).SingleAsync());
+            var title = $"Audited {Guid.NewGuid():N}";
+
+            (await teacher.PutAsJsonAsync($"/api/courses/{courseId}/lessons/{draftLesson}",
+                new { Title = title, Objectives = "o", Description = "d", VideoUrl = "https://example.com/audited.mp4" })).StatusCode.Should().Be(HttpStatusCode.OK);
+
+            var logs = await ExecuteDbContextAsync(db => db.Set<Domain.AuditManagement.Aggregate.AuditLog>()
+                .Where(l => l.EntityName == "Lesson" && l.NewValue!.Contains(title)).ToListAsync());
+            var log = logs.Should().ContainSingle().Subject;
+            log.Action.Should().Be("Modified");
+            log.PerformedBy.Should().Be(teacherId.ToString());
+            log.OldValue.Should().NotContain(title);
+        }
+
+        [Fact]
         public async Task AnAbandonedDraft_Disappears_TheVersionOnSaleStays_AndItsOwnFilesAreDeleted()
         {
             var (teacher, courseId, liveChapter, liveLesson, enrollmentId, _, _) = await StartDraftAsync();

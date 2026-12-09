@@ -7029,6 +7029,14 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "basedOn",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -7164,17 +7172,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/CourseVersionDiffApiResponse"
+                  "$ref": "#/components/schemas/CourseVersionDiffDTOApiResponse"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CourseVersionDiffApiResponse"
+                  "$ref": "#/components/schemas/CourseVersionDiffDTOApiResponse"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CourseVersionDiffApiResponse"
+                  "$ref": "#/components/schemas/CourseVersionDiffDTOApiResponse"
                 }
               }
             }
@@ -8053,17 +8061,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/UpgradePreviewApiResponse"
+                  "$ref": "#/components/schemas/UpgradePreviewDTOApiResponse"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UpgradePreviewApiResponse"
+                  "$ref": "#/components/schemas/UpgradePreviewDTOApiResponse"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UpgradePreviewApiResponse"
+                  "$ref": "#/components/schemas/UpgradePreviewDTOApiResponse"
                 }
               }
             }
@@ -12450,7 +12458,7 @@
         ],
         "type": "string"
       },
-      "ContentChange": {
+      "ContentChangeDTO": {
         "type": "object",
         "properties": {
           "kind": {
@@ -13126,7 +13134,7 @@
         },
         "additionalProperties": false
       },
-      "CourseVersionDiff": {
+      "CourseVersionDiffDTO": {
         "type": "object",
         "properties": {
           "fromVersionID": {
@@ -13138,32 +13146,29 @@
             "type": "string",
             "format": "uuid"
           },
-          "changes": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ContentChange"
-            },
-            "nullable": true
-          },
           "added": {
             "type": "integer",
-            "format": "int32",
-            "readOnly": true
+            "format": "int32"
           },
           "removed": {
             "type": "integer",
-            "format": "int32",
-            "readOnly": true
+            "format": "int32"
           },
           "changed": {
             "type": "integer",
-            "format": "int32",
-            "readOnly": true
+            "format": "int32"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentChangeDTO"
+            },
+            "nullable": true
           }
         },
         "additionalProperties": false
       },
-      "CourseVersionDiffApiResponse": {
+      "CourseVersionDiffDTOApiResponse": {
         "type": "object",
         "properties": {
           "isSuccess": {
@@ -13178,7 +13183,7 @@
             "nullable": true
           },
           "data": {
-            "$ref": "#/components/schemas/CourseVersionDiff"
+            "$ref": "#/components/schemas/CourseVersionDiffDTO"
           }
         },
         "additionalProperties": false
@@ -16021,7 +16026,7 @@
         },
         "additionalProperties": false
       },
-      "UpgradeLesson": {
+      "UpgradeLessonDTO": {
         "type": "object",
         "properties": {
           "lessonID": {
@@ -16038,7 +16043,7 @@
         },
         "additionalProperties": false
       },
-      "UpgradePreview": {
+      "UpgradePreviewDTO": {
         "type": "object",
         "properties": {
           "fromVersionID": {
@@ -16064,28 +16069,28 @@
           "removedLessons": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/UpgradeLesson"
+              "$ref": "#/components/schemas/UpgradeLessonDTO"
             },
             "nullable": true
           },
           "newLessons": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/UpgradeLesson"
+              "$ref": "#/components/schemas/UpgradeLessonDTO"
             },
             "nullable": true
           },
           "lessonsToRedo": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/UpgradeLesson"
+              "$ref": "#/components/schemas/UpgradeLessonDTO"
             },
             "nullable": true
           }
         },
         "additionalProperties": false
       },
-      "UpgradePreviewApiResponse": {
+      "UpgradePreviewDTOApiResponse": {
         "type": "object",
         "properties": {
           "isSuccess": {
@@ -16100,7 +16105,7 @@
             "nullable": true
           },
           "data": {
-            "$ref": "#/components/schemas/UpgradePreview"
+            "$ref": "#/components/schemas/UpgradePreviewDTO"
           }
         },
         "additionalProperties": false

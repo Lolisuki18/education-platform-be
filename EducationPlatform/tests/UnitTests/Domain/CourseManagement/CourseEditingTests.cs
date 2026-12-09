@@ -63,6 +63,27 @@ namespace UnitTests.DomainTests.CourseManagement
         }
 
         [Fact]
+        public void ADraft_CanStartFromAnOlderVersion_ToGoBackToIt()
+        {
+            var (course, _) = CourseWithADraft();
+            var firstId = course.LiveVersion!.CourseVersionID;
+            course.AppendChapter("Only in the second version", null);
+            course.SubmitDraft(course.TeacherID);
+            course.ReviewCourse(null, null, null, Guid.NewGuid());
+            course.ChaptersOf(course.LiveVersion!.CourseVersionID).Should().HaveCount(2);
+
+            var back = course.StartDraft(course.TeacherID, firstId);
+
+            course.ChaptersOf(back.CourseVersionID).Should().HaveCount(1);
+            back.Number.Should().Be(3);
+
+            Action unknown = () => course.DiscardDraft();
+            unknown.Should().NotThrow();
+            Action neverPublished = () => course.StartDraft(course.TeacherID, Guid.NewGuid());
+            neverPublished.Should().Throw<DomainException>();
+        }
+
+        [Fact]
         public void ADraftInReview_OrAFirstVersion_CannotBeDiscarded()
         {
             var (course, _) = CourseWithADraft();

@@ -83,6 +83,25 @@ namespace IntegrationTests.FunctionalTests
         }
 
         [Fact]
+        public async Task TheTeacher_CanGoBackToAnOlderVersionThatStudentsStillUse()
+        {
+            var s = await CreateCourseWithProgressAsync();
+            await PublishNewVersionAsync(s.CourseId);
+            var teacher = await CreateAuthenticatedClientAsync("teacher@example.com", "Password123!");
+            var first = await ExecuteDbContextAsync(db => db.Set<CourseVersion>().Where(v => v.CourseID == s.CourseId && v.Number == 1).Select(v => v.CourseVersionID).SingleAsync());
+
+            var started = await teacher.PostAsync($"/api/courses/{s.CourseId}/draft?basedOn={first}", null);
+            started.StatusCode.Should().Be(HttpStatusCode.OK, await started.Content.ReadAsStringAsync());
+            var draftId = (await started.Content.ReadFromJsonAsync<ApiResponse<Guid>>())!.Data;
+
+            // The draft is a copy of the first version: lessons A and B, not the C of the second
+            var titles = await ExecuteDbContextAsync(db => db.Set<Lesson>()
+                .Where(l => db.Set<Chapter>().Any(c => c.ChapterID == l.ChapterID && c.CourseVersionID == draftId))
+                .Select(l => l.Title).ToListAsync());
+            titles.Should().BeEquivalentTo(new[] { "A", "B" });
+        }
+
+        [Fact]
         public async Task TheStudent_MovesToTheNewVersion_KeepingProgressOnWhatIsShared()
         {
             var s = await CreateCourseWithProgressAsync();
