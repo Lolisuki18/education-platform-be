@@ -331,10 +331,10 @@ namespace Domain.CourseManagement.Aggregate
         #endregion
 
         /// <summary>
-        /// Starts a new version as a copy of the latest one that was published, for the teacher to change without touching
+        /// Starts a new version as a copy of the latest one that was published (or of the one asked for), for the teacher to change without touching
         /// what students are learning from. A course has at most one version being worked on.
         /// </summary>
-        public CourseVersion StartDraft(Guid teacherId)
+        public CourseVersion StartDraft(Guid teacherId, Guid? basedOnVersionId = null)
         {
             if (teacherId != TeacherID)
                 throw new DomainException("Only the teacher of the course can start a new version");
@@ -342,8 +342,13 @@ namespace Domain.CourseManagement.Aggregate
             if (WorkingVersion != null)
                 throw new DomainException("The course already has a version being worked on");
 
-            var basis = versions.Where(v => v.PublishedAt != null).OrderByDescending(v => v.Number).FirstOrDefault()
-                ?? throw new DomainException("A new version can only be started from a course that has been published");
+            // By default the newest version that went live; the teacher may instead go back to an older one that still exists
+            // (a replaced version is kept while students learn from it), for instance to undo a bad release
+            var basis = basedOnVersionId.HasValue
+                ? versions.FirstOrDefault(v => v.CourseVersionID == basedOnVersionId.Value && v.PublishedAt != null)
+                    ?? throw new DomainException("That version does not exist any more, or was never published")
+                : versions.Where(v => v.PublishedAt != null).OrderByDescending(v => v.Number).FirstOrDefault()
+                    ?? throw new DomainException("A new version can only be started from a course that has been published");
 
             var draft = new CourseVersion(Guid.NewGuid(), CourseID, versions.Max(v => v.Number) + 1, CourseVersionStatus.Draft, DateTime.UtcNow);
             versions.Add(draft);

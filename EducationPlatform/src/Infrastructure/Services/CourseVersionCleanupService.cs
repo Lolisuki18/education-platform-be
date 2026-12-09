@@ -23,6 +23,9 @@ namespace Infrastructure.Services
         private static readonly TimeSpan Interval = TimeSpan.FromHours(24);
         private const int BatchSize = 50;
 
+        /// <summary>Key of the advisory lock that keeps the job on one instance at a time.</summary>
+        internal const long LockKey = 7_301_001;
+
 
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly IConfiguration? _configuration;
@@ -58,6 +61,27 @@ namespace Infrastructure.Services
                     using var scope = _scopeFactory.CreateScope();
                     var db = scope.ServiceProvider.GetRequiredService<EducationPlatformDBContext>();
                     var storage = scope.ServiceProvider.GetRequiredService<IStorageService>();
+                    var ran = await JobLock.RunExclusivelyAsync(db, LockKey, () => RunOnceAsync(db, storage, stoppingToken), stoppingToken);
+                    if (!ran)
+                        _logger.LogInformation("Course version cleanup is running on another instance; skipped.");
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Course version cleanup failed.");
+                }
+
+                await Task.Delay(Interval, stoppingToken);
+            }
+        }
+
+        private async Task RunOnceAsync(EducationPlatformDBContext db, IStorageService storage, CancellationToken stoppingToken)
+        {
+            {
+                {
                     var moved = await UpgradeUntouchedAsync(db, stoppingToken);
                     if (moved > 0)
                         _logger.LogInformation("Moved {Count} students who had not started to the new version of their course.", moved);
@@ -77,16 +101,6 @@ namespace Infrastructure.Services
                     if (removed > 0)
                         _logger.LogInformation("Removed {Count} course versions that no student uses any more.", removed);
                 }
-                catch (OperationCanceledException)
-                {
-                    return;
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Course version cleanup failed.");
-                }
-
-                await Task.Delay(Interval, stoppingToken);
             }
         }
 
