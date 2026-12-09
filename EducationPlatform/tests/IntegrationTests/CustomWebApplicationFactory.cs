@@ -24,6 +24,9 @@ namespace IntegrationTests
 
         private static string TestConnectionString => TestDatabase.ConnectionString;
 
+        /// <summary>The storage the application talks to in tests; lets a test see which files were deleted.</summary>
+        public Mock<Application.Interface.IStorageService> Storage { get; } = new();
+
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Testing");
@@ -141,7 +144,7 @@ namespace IntegrationTests
                     services.Remove(storageDescriptor);
                 }
 
-                var mockStorageService = new Mock<Application.Interface.IStorageService>();
+                var mockStorageService = Storage;
                 mockStorageService
                     .Setup(s => s.SaveAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
                     .ReturnsAsync((Stream stream, string ext, CancellationToken ct) => $"2026/06/mock-file.{ext.TrimStart('.')}");
