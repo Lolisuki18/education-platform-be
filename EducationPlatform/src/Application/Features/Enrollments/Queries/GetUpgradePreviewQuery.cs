@@ -8,12 +8,12 @@ using Mediation;
 namespace Application.Features.Enrollments.Queries
 {
     /// <summary>What the student would keep and lose by moving to the version on sale. Nothing is changed.</summary>
-    public class GetUpgradePreviewQuery : IRequest<UpgradePreview>
+    public class GetUpgradePreviewQuery : IRequest<Application.Results.UpgradePreviewDTO>
     {
         public Guid EnrollmentID { get; set; }
     }
 
-    public class GetUpgradePreviewQueryHandler : IRequestHandler<GetUpgradePreviewQuery, UpgradePreview>
+    public class GetUpgradePreviewQueryHandler : IRequestHandler<GetUpgradePreviewQuery, Application.Results.UpgradePreviewDTO>
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly ICurrentUser _currentUser;
@@ -24,7 +24,7 @@ namespace Application.Features.Enrollments.Queries
             _currentUser = currentUser;
         }
 
-        public async Task<UpgradePreview> Handle(GetUpgradePreviewQuery request, CancellationToken cancellationToken)
+        public async Task<Application.Results.UpgradePreviewDTO> Handle(GetUpgradePreviewQuery request, CancellationToken cancellationToken)
         {
             if (!_currentUser.Id.HasValue)
                 throw new AuthenticateException("User must be authenticated.");
@@ -34,7 +34,7 @@ namespace Application.Features.Enrollments.Queries
             if (enrollment == null || enrollment.StudentID != _currentUser.Id.Value)
                 throw new ForbiddenException("Not authorized to view this enrollment.");
 
-            return await repository.PreviewUpgrade(request.EnrollmentID, cancellationToken);
+            return Application.Results.UpgradePreviewDTO.From(await repository.PreviewUpgrade(request.EnrollmentID, cancellationToken));
         }
     }
 }

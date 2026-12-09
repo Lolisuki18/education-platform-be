@@ -12,14 +12,14 @@ namespace Application.Features.Courses.Queries.GetVersionDiff
     /// What a version changes against another. Without ids: the version waiting for a review (or being worked on) against the one
     /// on sale, which is what a reviewer wants to see.
     /// </summary>
-    public class GetCourseVersionDiffQuery : IRequest<CourseVersionDiff>
+    public class GetCourseVersionDiffQuery : IRequest<Application.Results.CourseVersionDiffDTO>
     {
         public Guid CourseID { get; set; }
         public Guid? FromVersionID { get; set; }
         public Guid? ToVersionID { get; set; }
     }
 
-    public class GetCourseVersionDiffQueryHandler : IRequestHandler<GetCourseVersionDiffQuery, CourseVersionDiff>
+    public class GetCourseVersionDiffQueryHandler : IRequestHandler<GetCourseVersionDiffQuery, Application.Results.CourseVersionDiffDTO>
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly ICurrentUser _currentUser;
@@ -30,7 +30,7 @@ namespace Application.Features.Courses.Queries.GetVersionDiff
             _currentUser = currentUser;
         }
 
-        public async Task<CourseVersionDiff> Handle(GetCourseVersionDiffQuery request, CancellationToken cancellationToken)
+        public async Task<Application.Results.CourseVersionDiffDTO> Handle(GetCourseVersionDiffQuery request, CancellationToken cancellationToken)
         {
             if (!_currentUser.Id.HasValue)
                 throw new AuthenticateException("User must be authenticated.");
@@ -84,7 +84,7 @@ namespace Application.Features.Courses.Queries.GetVersionDiff
             if (details.Count > 0)
                 diff.Changes.Insert(0, new ContentChange(ChangeKind.Changed, "Course", course.CourseID, to.PendingTitle ?? course.Title, null, details));
 
-            return diff;
+            return Application.Results.CourseVersionDiffDTO.From(diff);
         }
     }
 }
