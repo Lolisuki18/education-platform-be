@@ -8,6 +8,12 @@ namespace Application.Features.Courses.Editing
     public class AddChapterCommand : IRequest<Guid>, ICourseEdit
     {
         public Guid CourseID { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int? ExpectedRevision { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int Revision { get; set; }
         public string Title { get; set; } = string.Empty;
         public string? Description { get; set; }
     }
@@ -22,6 +28,12 @@ namespace Application.Features.Courses.Editing
     public class UpdateChapterCommand : IRequest<Unit>, ICourseEdit
     {
         public Guid CourseID { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int? ExpectedRevision { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int Revision { get; set; }
         public Guid ChapterID { get; set; }
         public string Title { get; set; } = string.Empty;
         public string? Description { get; set; }
@@ -41,6 +53,12 @@ namespace Application.Features.Courses.Editing
     public class RemoveChapterCommand : IRequest<Unit>, ICourseEdit
     {
         public Guid CourseID { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int? ExpectedRevision { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int Revision { get; set; }
         public Guid ChapterID { get; set; }
     }
 
@@ -61,6 +79,12 @@ namespace Application.Features.Courses.Editing
     public class ReorderChaptersCommand : IRequest<Unit>, ICourseEdit
     {
         public Guid CourseID { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int? ExpectedRevision { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int Revision { get; set; }
 
         /// <summary>Every chapter of the version, in the new order.</summary>
         public List<Guid> ChapterIDs { get; set; } = new();

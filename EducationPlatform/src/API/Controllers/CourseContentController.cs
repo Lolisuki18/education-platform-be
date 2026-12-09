@@ -26,15 +26,32 @@ namespace API.Controllers
             this.mediator = mediator;
         }
 
-        private async Task<ActionResult<ApiResponse<string>>> Done<T>(T command, string message) where T : IRequest<Unit>
+        /// <summary>The revision the caller was looking at, from <c>If-Match</c> (optional; a plain number, quoted or not).</summary>
+        private void ReadExpectedRevision(ICourseEdit command)
         {
+            var header = Request.Headers.IfMatch.ToString().Trim().Trim('"');
+            if (string.IsNullOrEmpty(header))
+                return;
+
+            if (!int.TryParse(header, out var revision))
+                throw new Application.Exceptions.BadRequestException("If-Match must be the revision number of the course version.");
+
+            command.ExpectedRevision = revision;
+        }
+
+        private async Task<ActionResult<ApiResponse<string>>> Done<T>(T command, string message) where T : IRequest<Unit>, ICourseEdit
+        {
+            ReadExpectedRevision(command);
             await mediator.Send(command, HttpContext.RequestAborted);
+            Response.Headers.ETag = $"\"{command.Revision}\"";
             return Ok(ApiResponse<string>.Success(message));
         }
 
-        private async Task<ActionResult<ApiResponse<Guid>>> Created<T>(T command, string message) where T : IRequest<Guid>
+        private async Task<ActionResult<ApiResponse<Guid>>> Created<T>(T command, string message) where T : IRequest<Guid>, ICourseEdit
         {
+            ReadExpectedRevision(command);
             var id = await mediator.Send(command, HttpContext.RequestAborted);
+            Response.Headers.ETag = $"\"{command.Revision}\"";
             return Ok(ApiResponse<Guid>.Success(id, message));
         }
 
@@ -46,6 +63,16 @@ namespace API.Controllers
             command.CourseID = courseId;
             return Done(command, "Course details updated.");
         }
+
+        /// <summary>A new picture for the course (multipart, field <c>file</c>). Only before the course has been published.</summary>
+        [HttpPut("thumbnail")]
+        public Task<ActionResult<ApiResponse<string>>> ChangeThumbnail(Guid courseId, IFormFile file) =>
+            Done(new ChangeCourseThumbnailCommand
+            {
+                CourseID = courseId,
+                FileStream = file?.OpenReadStream(),
+                FileExtension = file != null ? Path.GetExtension(file.FileName) : null
+            }, "Thumbnail updated.");
 
         /// <summary>The price applies to new orders; it can change at any time.</summary>
         [HttpPut("price")]

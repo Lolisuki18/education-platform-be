@@ -8,6 +8,12 @@ namespace Application.Features.Courses.Editing
     public class UpdateCourseDetailsCommand : IRequest<Unit>, ICourseEdit
     {
         public Guid CourseID { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int? ExpectedRevision { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int Revision { get; set; }
         public string Title { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
         public string ThumbnailName { get; set; } = string.Empty;
@@ -31,6 +37,12 @@ namespace Application.Features.Courses.Editing
     public class ChangeCoursePriceCommand : IRequest<Unit>, ICourseEdit
     {
         public Guid CourseID { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int? ExpectedRevision { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int Revision { get; set; }
 
         /// <summary>Null makes the course free.</summary>
         public decimal? Price { get; set; }
