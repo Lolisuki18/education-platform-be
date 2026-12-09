@@ -100,6 +100,24 @@ namespace Application.Features.Courses.Queries.GetCourseDetail
                     ? new List<ChapterDTO>()
                     : dto.Chapters.Where(c => c.CourseVersionID == viewing.CourseVersionID).ToList();
                 dto.ViewingVersionID = viewing?.CourseVersionID;
+
+                foreach (var versionDto in dto.Versions)
+                {
+                    var source = versions.FirstOrDefault(v => v.CourseVersionID == versionDto.CourseVersionID);
+                    if (source is { HasPendingChanges: true })
+                    {
+                        versionDto.PendingDetails = new PendingCourseDetailsDTO
+                        {
+                            Title = source.PendingTitle,
+                            Description = source.PendingDescription,
+                            Prerequisites = source.PendingPrerequisites,
+                            LearningOutcomes = source.PendingLearningOutcomes,
+                            GradeID = source.PendingGradeID,
+                            SubjectID = source.PendingSubjectID,
+                            ThumbnailName = source.PendingThumbnailName
+                        };
+                    }
+                }
             }
             else
             {

@@ -50,9 +50,13 @@ namespace Application.Features.Courses.Editing
             return Unit.Value;
         }
 
-        // The old picture is left without an owner once the new one is saved
-        protected override IEnumerable<string> FilesReleasedBy(Course course, ChangeCourseThumbnailCommand c) =>
-            course.ThumbnailName == null ? Array.Empty<string>() : new[] { course.ThumbnailName };
+        // The picture this one replaces is left without an owner once it is saved: while the course is on sale that is the
+        // picture waiting in the version (the one on show stays until the version is approved)
+        protected override IEnumerable<string> FilesReleasedBy(Course course, ChangeCourseThumbnailCommand c)
+        {
+            var replaced = course.LiveVersion != null ? course.WorkingVersion?.PendingThumbnailName : course.ThumbnailName;
+            return replaced == null ? Array.Empty<string>() : new[] { replaced };
+        }
 
         protected override async Task OnFailedAsync(ChangeCourseThumbnailCommand c)
         {
