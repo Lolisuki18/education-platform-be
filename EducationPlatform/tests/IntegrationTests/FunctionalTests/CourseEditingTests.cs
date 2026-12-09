@@ -1,8 +1,9 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Threading.Tasks;
 using API.Models.Common;
 using Domain.AcademicManagement.Aggregate;
@@ -121,6 +122,52 @@ namespace IntegrationTests.FunctionalTests
         }
 
         [Fact]
+        public async Task AChangeFromAnOutdatedView_IsRefused_WhileOneFromTheCurrentViewGoesThrough()
+        {
+            var (teacher, courseId, _, _, _, draftChapter, _) = await StartDraftAsync();
+            var root = $"/api/courses/{courseId}";
+
+            // What two open tabs both see
+            var seen = await CurrentRevisionAsync(teacher, courseId);
+
+            // Tab one changes the chapter, and learns the new revision from the ETag
+            var first = new HttpRequestMessage(HttpMethod.Put, $"{root}/chapters/{draftChapter}") { Content = JsonContent.Create(new { Title = "From tab one" }) };
+            first.Headers.TryAddWithoutValidation("If-Match", $"\"{seen}\"");
+            var firstResponse = await teacher.SendAsync(first);
+            firstResponse.StatusCode.Should().Be(HttpStatusCode.OK, await firstResponse.Content.ReadAsStringAsync());
+            var now = int.Parse(firstResponse.Headers.ETag!.Tag.Trim('"'));
+            now.Should().BeGreaterThan(seen);
+
+            // Tab two still has the old view: its change is refused instead of silently overwriting tab one's
+            var second = new HttpRequestMessage(HttpMethod.Put, $"{root}/chapters/{draftChapter}") { Content = JsonContent.Create(new { Title = "From tab two" }) };
+            second.Headers.TryAddWithoutValidation("If-Match", seen.ToString());
+            (await teacher.SendAsync(second)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await ExecuteDbContextAsync(db => db.Set<Chapter>().Where(c => c.ChapterID == draftChapter).Select(c => c.Title).SingleAsync()))
+                .Should().Be("From tab one");
+
+            // The view is current again after a reload, and the detail shows the revision
+            (await CurrentRevisionAsync(teacher, courseId)).Should().Be(now);
+
+            // Without If-Match nothing is checked
+            (await teacher.PutAsJsonAsync($"{root}/chapters/{draftChapter}", new { Title = "No header" })).StatusCode.Should().Be(HttpStatusCode.OK);
+
+            // Not a number
+            var bad = new HttpRequestMessage(HttpMethod.Put, $"{root}/chapters/{draftChapter}") { Content = JsonContent.Create(new { Title = "x" }) };
+            bad.Headers.TryAddWithoutValidation("If-Match", "abc");
+            (await teacher.SendAsync(bad)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
+
+        private static async Task<int> CurrentRevisionAsync(HttpClient teacher, Guid courseId)
+        {
+            using var doc = JsonDocument.Parse(await teacher.GetStringAsync($"/api/courses/{courseId}"));
+            var data = doc.RootElement.GetProperty("data");
+            var viewing = data.GetProperty("viewingVersionID").GetGuid();
+            return data.GetProperty("versions").EnumerateArray()
+                .Single(v => v.GetProperty("courseVersionID").GetGuid() == viewing)
+                .GetProperty("revision").GetInt32();
+        }
+
+        [Fact]
         public async Task ThePublishedVersion_CannotBeChanged()
         {
             var (teacher, courseId, liveChapter, liveLesson, _, _, _) = await StartDraftAsync();
@@ -163,6 +210,44 @@ namespace IntegrationTests.FunctionalTests
         }
 
         [Fact]
+        public async Task TheThumbnail_CanBeReplaced_BeforeThePublication_AndTheOldPictureIsDeleted()
+        {
+            var oldThumbnail = $"old-thumb-{Guid.NewGuid():N}.jpg";
+            var courseId = await ExecuteDbContextAsync(async db =>
+            {
+                var teacher = await db.Set<User>().FirstAsync(u => u.Email == "teacher@example.com");
+                var admin = await db.Set<User>().FirstAsync(u => u.Email == "admin@example.com");
+                var policy = new Policy(Guid.NewGuid(), "Quality " + Guid.NewGuid().ToString("N")[..6]);
+                db.Set<Policy>().Add(policy);
+                var course = new Course(Guid.NewGuid(), "Pictures", "About", 10000m, oldThumbnail, "pictures-" + Guid.NewGuid().ToString("N")[..6],
+                    "none", "learn", teacher.UserID, (await db.Set<Grade>().FirstAsync()).GradeID, (await db.Set<Subject>().FirstAsync()).SubjectID, DateTime.UtcNow);
+                course.AddChapter("Chapter", "Basics", 1).AddLesson("L", "o", "d", "https://example.com/v");
+                course.ReviewCourse(new System.Collections.Generic.List<Guid> { policy.PolicyID }, null, "no", admin.UserID);
+                db.Set<Course>().Add(course);
+                await db.SaveChangesAsync();
+                return course.CourseID;
+            });
+            var teacherClient = await CreateAuthenticatedClientAsync("teacher@example.com", "Password123!");
+
+            using var form = new MultipartFormDataContent();
+            var bytes = new ByteArrayContent(new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0 });
+            bytes.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/jpeg");
+            form.Add(bytes, "file", "new.jpg");
+            var response = await teacherClient.PutAsync($"/api/courses/{courseId}/thumbnail", form);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+            (await ExecuteDbContextAsync(db => db.Set<Course>().Where(c => c.CourseID == courseId).Select(c => c.ThumbnailName).SingleAsync()))
+                .Should().Be("2026/06/mock-file.jpg");
+            Factory.Storage.Verify(s => s.DeleteAsync(oldThumbnail), Moq.Times.Once);
+
+            // Not an image: refused, and the picture stays
+            using var bad = new MultipartFormDataContent();
+            var text = new ByteArrayContent(new byte[] { 1, 2, 3, 4 });
+            bad.Add(text, "file", "evil.jpg");
+            (await teacherClient.PutAsync($"/api/courses/{courseId}/thumbnail", bad)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
+
+        [Fact]
         public async Task ThePrice_CanChangeWhileTheCourseIsOnSale_ButTheDetailsCannot()
         {
             var (courseId, _, _, _) = await CreatePublishedCourseAsync();
@@ -174,6 +259,12 @@ namespace IntegrationTests.FunctionalTests
 
             var details = await teacher.PutAsJsonAsync($"/api/courses/{courseId}", new { Title = "Another title" });
             details.StatusCode.Should().BeOneOf(HttpStatusCode.BadRequest, HttpStatusCode.UnprocessableEntity);
+
+            using var form = new MultipartFormDataContent();
+            var bytes = new ByteArrayContent(new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0 });
+            bytes.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/jpeg");
+            form.Add(bytes, "file", "new.jpg");
+            (await teacher.PutAsync($"/api/courses/{courseId}/thumbnail", form)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         }
     }
 }

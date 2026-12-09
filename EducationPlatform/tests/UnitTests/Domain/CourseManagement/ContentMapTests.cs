@@ -1,4 +1,4 @@
-using Domain.CourseManagement.Aggregate;
+﻿using Domain.CourseManagement.Aggregate;
 using Domain.CourseManagement.ValueObject;
 using Domain.Exceptions;
 using Domain.EnrollmentManagement.Aggregate;
@@ -67,6 +67,20 @@ namespace UnitTests.DomainTests.CourseManagement
 
             second.SourceChapterID.Should().Be(first.ChapterID);
             third.SourceChapterID.Should().Be(first.ChapterID);
+        }
+
+        [Fact]
+        public void TwoAnswers_HaveTheSameOutcome_WhenTheKindAndTheCorrectAnswersMatch()
+        {
+            var a = Domain.CourseManagement.ValueObject.QuizAnswer.MultipleChoice(new[] { "x", "Y" }, new[] { "x", "Y", "z" });
+            var reordered = Domain.CourseManagement.ValueObject.QuizAnswer.MultipleChoice(new[] { " y", "X " }, new[] { "other" });
+            var different = Domain.CourseManagement.ValueObject.QuizAnswer.MultipleChoice(new[] { "x" }, new[] { "x", "Y" });
+            var otherKind = Domain.CourseManagement.ValueObject.QuizAnswer.SingleChoice("x");
+
+            a.SameOutcomeAs(reordered).Should().BeTrue();
+            a.SameOutcomeAs(different).Should().BeFalse();
+            otherKind.SameOutcomeAs(Domain.CourseManagement.ValueObject.QuizAnswer.MultipleChoice(new[] { "x" })).Should().BeFalse();
+            a.SameOutcomeAs(null).Should().BeFalse();
         }
 
         [Fact]

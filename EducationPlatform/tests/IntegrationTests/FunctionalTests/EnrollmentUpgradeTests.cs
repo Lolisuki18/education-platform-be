@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Net;
 using System.Net.Http.Json;
@@ -131,6 +131,70 @@ namespace IntegrationTests.FunctionalTests
             var service = new CourseVersionCleanupService(null!, NullLogger<CourseVersionCleanupService>.Instance);
             (await ExecuteDbContextAsync(db => service.CleanAsync(db, Factory.Storage.Object, CancellationToken.None))).Should().BeGreaterThanOrEqualTo(1);
             (await ExecuteDbContextAsync(db => db.Set<CourseVersion>().AnyAsync(v => v.CourseVersionID == s.OldVersionId))).Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task AQuizWhoseWordingOnlyChanged_KeepsTheOldResult()
+        {
+            var s = await CreateCourseWithProgressAsync();
+            var teacher = await CreateAuthenticatedClientAsync("teacher@example.com", "Password123!");
+            var admin = await CreateAuthenticatedClientAsync("admin@example.com", "Password123!");
+            var draftId = (await (await teacher.PostAsync($"/api/courses/{s.CourseId}/draft", null)).Content.ReadFromJsonAsync<ApiResponse<Guid>>())!.Data;
+            var draftQuiz = await ExecuteDbContextAsync(db => db.Set<Quiz>()
+                .Where(q => db.Set<Lesson>().Any(l => l.LessonID == q.LessonID && db.Set<Chapter>().Any(c => c.ChapterID == l.ChapterID && c.CourseVersionID == draftId)))
+                .Select(q => q.QuizID).SingleAsync());
+
+            // Only the wording and the options change: the right answer is still "2"
+            (await teacher.PutAsJsonAsync($"/api/courses/{s.CourseId}/quizzes/{draftQuiz}",
+                new { Question = "One plus one?", Answer = new { Type = 1, CorrectAnswers = new[] { "2" }, Options = new[] { "1", "2", "3" } } }))
+                .StatusCode.Should().Be(HttpStatusCode.OK);
+            (await teacher.PostAsync($"/api/courses/{s.CourseId}/submit", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await admin.PostAsJsonAsync("/api/courses/review", new { CourseID = s.CourseId, AdminNote = "ok" })).StatusCode.Should().Be(HttpStatusCode.OK);
+            var student = await CreateAuthenticatedClientAsync("student@example.com", "Password123!");
+            (await student.PostAsync($"/api/enrollments/{s.EnrollmentId}/upgrade", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+            (await ExecuteDbContextAsync(db => db.Set<QuizProgress>().CountAsync(q => q.QuizID == draftQuiz && q.IsCorrect))).Should().Be(1);
+            (await ExecuteDbContextAsync(db => db.Set<CourseProgress>().Where(c => c.EnrollmentID == s.EnrollmentId).Select(c => c.CompletionRate).SingleAsync()))
+                .Should().Be(100m);
+        }
+
+        [Fact]
+        public async Task AQuizWhoseRightAnswerChanged_ReopensItsLesson()
+        {
+            var s = await CreateCourseWithProgressAsync();
+            var teacher = await CreateAuthenticatedClientAsync("teacher@example.com", "Password123!");
+            var admin = await CreateAuthenticatedClientAsync("admin@example.com", "Password123!");
+            var draftId = (await (await teacher.PostAsync($"/api/courses/{s.CourseId}/draft", null)).Content.ReadFromJsonAsync<ApiResponse<Guid>>())!.Data;
+            var draftQuiz = await ExecuteDbContextAsync(db => db.Set<Quiz>()
+                .Where(q => db.Set<Lesson>().Any(l => l.LessonID == q.LessonID && db.Set<Chapter>().Any(c => c.ChapterID == l.ChapterID && c.CourseVersionID == draftId)))
+                .Select(q => q.QuizID).SingleAsync());
+
+            // The right answer is now "1"
+            (await teacher.PutAsJsonAsync($"/api/courses/{s.CourseId}/quizzes/{draftQuiz}",
+                new { Question = "1 + 1?", Answer = new { Type = 1, CorrectAnswers = new[] { "1" }, Options = new[] { "1", "2" } } }))
+                .StatusCode.Should().Be(HttpStatusCode.OK);
+            (await teacher.PostAsync($"/api/courses/{s.CourseId}/submit", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await admin.PostAsJsonAsync("/api/courses/review", new { CourseID = s.CourseId, AdminNote = "ok" })).StatusCode.Should().Be(HttpStatusCode.OK);
+            var student = await CreateAuthenticatedClientAsync("student@example.com", "Password123!");
+            (await student.PostAsync($"/api/enrollments/{s.EnrollmentId}/upgrade", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+            var state = await ExecuteDbContextAsync(async db =>
+            {
+                var cpId = await db.Set<CourseProgress>().Where(c => c.EnrollmentID == s.EnrollmentId).Select(c => c.CourseProgressID).SingleAsync();
+                var chapterIds = await db.Set<ChapterProgress>().Where(c => c.CourseProgressID == cpId).Select(c => c.ChapterProgressID).ToListAsync();
+                var lessons = await db.Set<LessonProgress>().AsNoTracking().Where(l => chapterIds.Contains(l.ChapterProgressID)).ToListAsync();
+                return new
+                {
+                    Lessons = lessons,
+                    Quizzes = await db.Set<QuizProgress>().CountAsync(q => lessons.Select(l => l.LessonProgressID).Contains(q.LessonProgressID)),
+                    Rate = await db.Set<CourseProgress>().Where(c => c.CourseProgressID == cpId).Select(c => c.CompletionRate).SingleAsync(),
+                };
+            });
+            state.Quizzes.Should().Be(0, "what the student answered belongs to the old question");
+            // Lesson B has no quiz and stays finished; lesson A has to be done again
+            state.Lessons.Should().HaveCount(2);
+            state.Lessons.Count(l => l.IsCompleted).Should().Be(1);
+            state.Rate.Should().Be(50m);
         }
 
         [Fact]

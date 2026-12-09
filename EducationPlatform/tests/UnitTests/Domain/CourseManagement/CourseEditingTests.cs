@@ -1,4 +1,4 @@
-using Domain.CourseManagement.Aggregate;
+﻿using Domain.CourseManagement.Aggregate;
 using Domain.CourseManagement.Entity;
 using Domain.CourseManagement.Enum;
 using Domain.Exceptions;
@@ -30,6 +30,21 @@ namespace UnitTests.DomainTests.CourseManagement
         }
 
         private static List<Chapter> DraftChapters(Course course, Guid draftId) => course.ChaptersOf(draftId).OrderBy(c => c.Order).ToList();
+
+        [Fact]
+        public void EveryChange_MovesTheRevisionOfTheVersionBeingEdited_AndOnlyThatOne()
+        {
+            var (course, draftId) = CourseWithADraft();
+            var draft = course.WorkingVersion!;
+            var live = course.LiveVersion!;
+            var before = draft.Revision;
+            var liveBefore = live.Revision;
+
+            course.AppendChapter("Chapter 2", null);
+
+            draft.Revision.Should().BeGreaterThan(before);
+            live.Revision.Should().Be(liveBefore);
+        }
 
         [Fact]
         public void ACourseWithoutAWorkingVersion_CannotBeEdited()
