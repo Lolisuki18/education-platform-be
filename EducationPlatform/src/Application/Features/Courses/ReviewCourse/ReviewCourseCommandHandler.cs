@@ -11,11 +11,13 @@ namespace Application.Features.Courses.ReviewCourse
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly ICurrentUser _currentUser;
+        private readonly Editing.ReleasedFileCleaner _fileCleaner;
 
-        public ReviewCourseCommandHandler(IUnitOfWork unitOfWork, ICurrentUser currentUser)
+        public ReviewCourseCommandHandler(IUnitOfWork unitOfWork, ICurrentUser currentUser, Editing.ReleasedFileCleaner fileCleaner)
         {
             _unitOfWork = unitOfWork;
             _currentUser = currentUser;
+            _fileCleaner = fileCleaner;
         }
 
         public async Task Handle(ReviewCourseCommand request, CancellationToken cancellationToken)
@@ -36,6 +38,8 @@ namespace Application.Features.Courses.ReviewCourse
                 .Select(x => (x.ViolatedChapterId, x.AdminNote))
                 .ToList();
 
+            var pictureBefore = course.ThumbnailName;
+
             // ---------- 3. Delegate ALL business logic to the Domain Aggregate ----------
             var violatedPolicies = course.ReviewCourse(
                 request.ViolatedPolicyIDs,
@@ -48,6 +52,10 @@ namespace Application.Features.Courses.ReviewCourse
             await _unitOfWork.BeginTransactionAsync();
 
             await _unitOfWork.CommitAsync(_currentUser.Id.Value.ToString());
+
+            // An approved version may have replaced the picture of the course: the old one is deleted once nothing shows it
+            if (pictureBefore != null && course.ThumbnailName != pictureBefore)
+                await _fileCleaner.DeleteUnusedAsync(new[] { pictureBefore });
         }
     }
 }
