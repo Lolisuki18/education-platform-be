@@ -49,6 +49,8 @@ namespace Domain.EnrollmentManagement.Entity
         }
 
         #region Methods
+        internal void MoveTo(Guid quizId) => QuizID = quizId;
+
         public void RegisterAttempt(bool isCorrect)
         {
             AttemptCount++;

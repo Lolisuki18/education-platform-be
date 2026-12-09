@@ -55,6 +55,8 @@ namespace Infrastructure.Implementation
                 .AsNoTracking()
                 .AsSplitQuery()
                 .Include(e => e.Course)
+                    .ThenInclude(c => c.Versions)
+                .Include(e => e.Course)
                     .ThenInclude(c => c.Teacher)
                 .Include(e => e.Course)
                     .ThenInclude(c => c.Grade)
@@ -174,6 +176,61 @@ namespace Infrastructure.Implementation
             Recalculate(enrollment, cp, structure);
 
             return (isCorrect, correct, quiz.Note ?? "No explanation provided.");
+        }
+
+        public async Task MigrateToLiveVersion(Guid enrollmentId, CancellationToken cancellationToken = default)
+        {
+            var (enrollment, cp, _) = await LoadProgressAsync(enrollmentId, cancellationToken);
+
+            var liveVersionId = await context.Set<Domain.CourseManagement.Entity.CourseVersion>().AsNoTracking()
+                .Where(v => v.CourseID == enrollment.CourseID && v.Status == Domain.CourseManagement.Enum.CourseVersionStatus.Published)
+                .Select(v => v.CourseVersionID)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (liveVersionId == Guid.Empty)
+                throw new BadRequestException("The course has no version on sale to move to.");
+            if (liveVersionId == enrollment.CourseVersionID)
+                throw new BadRequestException("You are already on the latest version of this course.");
+
+            var map = await BuildContentMapAsync(enrollment.CourseVersionID, liveVersionId, cancellationToken);
+            enrollment.MoveToVersion(liveVersionId, map);
+
+            // The rate is now measured against the new version
+            Recalculate(enrollment, cp, await LoadStructureAsync(liveVersionId, cancellationToken));
+        }
+
+        private async Task<Domain.CourseManagement.ValueObject.ContentMap> BuildContentMapAsync(
+            Guid fromVersionId, Guid toVersionId, CancellationToken cancellationToken)
+        {
+            var chapters = await context.Chapters.AsNoTracking()
+                .Where(c => c.CourseVersionID == fromVersionId || c.CourseVersionID == toVersionId)
+                .Select(c => new { c.ChapterID, c.SourceChapterID, c.CourseVersionID })
+                .ToListAsync(cancellationToken);
+            var chapterIds = chapters.Select(c => c.ChapterID).ToList();
+            var versionOf = chapters.ToDictionary(c => c.ChapterID, c => c.CourseVersionID);
+
+            var lessons = await context.Lessons.AsNoTracking()
+                .Where(l => chapterIds.Contains(l.ChapterID))
+                .Select(l => new { l.LessonID, l.SourceLessonID, l.ChapterID })
+                .ToListAsync(cancellationToken);
+            var lessonIds = lessons.Select(l => l.LessonID).ToList();
+            var lessonVersion = lessons.ToDictionary(l => l.LessonID, l => versionOf[l.ChapterID]);
+
+            var quizzes = await context.Quizzes.AsNoTracking()
+                .Where(q => lessonIds.Contains(q.LessonID))
+                .Select(q => new { q.QuizID, q.SourceQuizID, q.LessonID })
+                .ToListAsync(cancellationToken);
+
+            return new Domain.CourseManagement.ValueObject.ContentMap(
+                Domain.CourseManagement.ValueObject.ContentMap.Link(
+                    chapters.Where(c => c.CourseVersionID == fromVersionId).Select(c => (c.ChapterID, c.SourceChapterID)),
+                    chapters.Where(c => c.CourseVersionID == toVersionId).Select(c => (c.ChapterID, c.SourceChapterID))),
+                Domain.CourseManagement.ValueObject.ContentMap.Link(
+                    lessons.Where(l => lessonVersion[l.LessonID] == fromVersionId).Select(l => (l.LessonID, l.SourceLessonID)),
+                    lessons.Where(l => lessonVersion[l.LessonID] == toVersionId).Select(l => (l.LessonID, l.SourceLessonID))),
+                Domain.CourseManagement.ValueObject.ContentMap.Link(
+                    quizzes.Where(q => lessonVersion[q.LessonID] == fromVersionId).Select(q => (q.QuizID, q.SourceQuizID)),
+                    quizzes.Where(q => lessonVersion[q.LessonID] == toVersionId).Select(q => (q.QuizID, q.SourceQuizID))));
         }
 
         /// <summary>The enrollment, its progress (created on first use) and the course it is measured against.</summary>

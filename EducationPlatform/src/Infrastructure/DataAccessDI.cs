@@ -132,6 +132,7 @@ namespace Infrastructure
 
             // Register background services
             services.AddHostedService<Infrastructure.Services.StorageCleanupService>();
+            services.AddHostedService<Infrastructure.Services.CourseVersionCleanupService>();
 
             // Always registered; each job checks its own switch (Retention:Enabled, Orders:ExpiredOrderCleanupEnabled)
             // when it starts, so configuration added after registration is honoured
