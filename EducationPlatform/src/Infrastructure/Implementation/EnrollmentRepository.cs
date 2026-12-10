@@ -201,6 +201,40 @@ namespace Infrastructure.Implementation
 
             // The rate is now measured against the new version
             Recalculate(enrollment, cp, await LoadStructureAsync(liveVersionId, cancellationToken));
+
+            await MoveSubmissionsAsync(enrollment.EnrollmentID, liveVersionId, cancellationToken);
+        }
+
+        /// <summary>
+        /// Answers to assignments follow the student to the same assignment of the new version (the one copied from the same
+        /// original). An assignment the new version does not have keeps its answer where it is.
+        /// </summary>
+        private async Task MoveSubmissionsAsync(Guid enrollmentId, Guid toVersionId, CancellationToken cancellationToken)
+        {
+            var submissions = await context.AssignmentSubmissions.Where(s => s.EnrollmentID == enrollmentId).ToListAsync(cancellationToken);
+            if (submissions.Count == 0)
+                return;
+
+            var ids = submissions.Select(s => s.AssignmentID).ToList();
+            var current = await context.Assignments.AsNoTracking()
+                .Where(a => ids.Contains(a.AssignmentID))
+                .Select(a => new { a.AssignmentID, Key = a.SourceAssignmentID ?? a.AssignmentID })
+                .ToListAsync(cancellationToken);
+
+            var target = (await context.Assignments.AsNoTracking()
+                    .Where(a => context.Lessons.Any(l => l.LessonID == a.LessonID
+                        && context.Chapters.Any(c => c.ChapterID == l.ChapterID && c.CourseVersionID == toVersionId)))
+                    .Select(a => new { a.AssignmentID, Key = a.SourceAssignmentID ?? a.AssignmentID })
+                    .ToListAsync(cancellationToken))
+                .GroupBy(a => a.Key)
+                .ToDictionary(g => g.Key, g => g.First().AssignmentID);
+
+            foreach (var submission in submissions)
+            {
+                var key = current.FirstOrDefault(a => a.AssignmentID == submission.AssignmentID)?.Key;
+                if (key != null && target.TryGetValue(key.Value, out var newId) && newId != submission.AssignmentID)
+                    submission.MoveToAssignment(newId);
+            }
         }
 
         /// <summary>The version on sale, when the enrollment is not on it already.</summary>

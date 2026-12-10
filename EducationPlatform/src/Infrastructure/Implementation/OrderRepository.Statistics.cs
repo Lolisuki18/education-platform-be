@@ -13,7 +13,7 @@ namespace Infrastructure.Implementation
            CancellationToken cancellationToken = default)
         {
             // ===== Base query with filters =====
-            var query = context.Orders.AsNoTracking();
+            var query = context.Orders.AsNoTracking().Where(o => o.Status != Domain.OrderManagement.Enum.OrderStatus.Refunded);
 
             if (from.HasValue)
                 query = query.Where(o => o.PaidAt >= from.Value);
@@ -43,7 +43,7 @@ namespace Infrastructure.Implementation
             string revenueType,
             CancellationToken cancellationToken = default)
         {
-            var query = context.Orders.AsNoTracking();
+            var query = context.Orders.AsNoTracking().Where(o => o.Status != Domain.OrderManagement.Enum.OrderStatus.Refunded);
 
             // ===== Filters =====
             if (from.HasValue)
@@ -149,6 +149,7 @@ namespace Infrastructure.Implementation
         {
             var query = context.Orders
                 .AsNoTracking()
+                .Where(o => o.Status != Domain.OrderManagement.Enum.OrderStatus.Refunded) // refunded money is not revenue
                 .Include(o => o.Course)
                 .AsQueryable();
 
@@ -195,6 +196,7 @@ namespace Infrastructure.Implementation
         {
             var query = context.Orders
                 .AsNoTracking()
+                .Where(o => o.Status != Domain.OrderManagement.Enum.OrderStatus.Refunded) // refunded money is not revenue
                 .Include(o => o.Course)
                 .ThenInclude(c => c.Subject)
                 .AsQueryable();
@@ -239,6 +241,7 @@ namespace Infrastructure.Implementation
         {
             var query = context.Orders
                 .AsNoTracking()
+                .Where(o => o.Status != Domain.OrderManagement.Enum.OrderStatus.Refunded) // refunded money is not revenue
                 .Include(o => o.Course)
                 .ThenInclude(c => c.Grade)
                 .AsQueryable();
