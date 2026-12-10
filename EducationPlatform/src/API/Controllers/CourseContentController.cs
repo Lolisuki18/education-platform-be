@@ -56,7 +56,7 @@ namespace API.Controllers
         }
 
         // ----- The course itself
-        /// <summary>Title, description and the other details. Only before the course has been published.</summary>
+        /// <summary>Title, description and the other details. While the course is on sale the change waits in the draft (pendingDetails) until an admin approves it.</summary>
         [HttpPut]
         public Task<ActionResult<ApiResponse<string>>> UpdateDetails(Guid courseId, [FromBody] UpdateCourseDetailsCommand command)
         {
@@ -64,7 +64,7 @@ namespace API.Controllers
             return Done(command, "Course details updated.");
         }
 
-        /// <summary>A new picture for the course (multipart, field <c>file</c>). Only before the course has been published.</summary>
+        /// <summary>A new picture for the course (multipart, field <c>file</c>). While the course is on sale the picture waits in the draft until an admin approves it.</summary>
         [HttpPut("thumbnail")]
         public Task<ActionResult<ApiResponse<string>>> ChangeThumbnail(Guid courseId, IFormFile file) =>
             Done(new ChangeCourseThumbnailCommand

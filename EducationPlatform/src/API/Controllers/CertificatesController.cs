@@ -41,6 +41,7 @@ namespace API.Controllers
 
         /// <summary>Checks a certificate code (public): who finished which course, and when.</summary>
         [AllowAnonymous]
+        [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(API.Extensions.RateLimitPolicies.Lookup)]
         [HttpGet("certificates/{code}")]
         public async Task<ActionResult<ApiResponse<CertificateVerificationDTO>>> Verify(string code)
         {

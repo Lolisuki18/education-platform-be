@@ -213,11 +213,23 @@ Job nền chạy mỗi 24 giờ, **một instance tại một thời điểm** (
 
 - Học viên gửi (hoặc thay, cho tới khi được chấm) bài làm bằng văn bản: `PUT /api/enrollments/{enrollmentId}/assignments/{assignmentId}/submission` `{ "content" }` (tối đa 10.000 ký tự). Chỉ nộp được bài tập thuộc **phiên bản khóa học học viên đang học**. Xem lại bài, điểm và nhận xét: `GET` cùng đường dẫn.
 - Giáo viên của khóa xem bài đã nộp (bài chờ chấm lên đầu) bằng `GET /api/courses/{courseId}/submissions?ungradedOnly=&pageIndex=&pageSize=` và chấm bằng `POST /api/submissions/{id}/grade` `{ "score", "feedback" }` (điểm từ 0 tới `maxScore` của bài tập; chấm lại được). Học viên nhận thông báo khi được chấm; bài đã chấm thì không sửa được nữa.
-- Chưa có: đính kèm file, và điểm bài tập chưa được tính vào tỷ lệ hoàn thành khóa học. Khi học viên chuyển sang bản mới của khóa, bài tập được nhân bản với ID mới nên bài đã nộp ở bản cũ không tự chuyển sang.
+- Chưa có: đính kèm file, và điểm bài tập chưa được tính vào tỷ lệ hoàn thành khóa học (chỉ việc đã nộp bài được dùng để xét cấp chứng chỉ).
+
+Khi học viên chuyển sang bản mới của khóa, bài nộp đi theo sang bài tập tương ứng của bản mới (nhờ `SourceAssignmentID`, giống bài học và quiz). Bài nộp là văn bản cá nhân nên có trong bản xuất dữ liệu và bị xóa khi tài khoản bị xóa.
+
+### 💬 Hỏi đáp theo bài
+
+- Học viên của khóa hỏi dưới một bài của phiên bản mình đang học: `POST /api/courses/{courseId}/lessons/{lessonId}/questions` `{ "body" }` (tối đa 2.000 ký tự). Giáo viên của khóa trả lời, học viên hỏi được tiếp: `POST /api/questions/{id}/answers`. Bên kia nhận thông báo.
+- `GET /api/courses/{courseId}/lessons/{lessonId}/questions?pageIndex=&pageSize=` (mới nhất trước, kèm các câu trả lời) cho giáo viên và học viên của khóa; người khác nhận 403.
+- Cuộc hỏi đáp gắn với **bài học gốc** (`SourceLessonID`) nên học viên ở các phiên bản khác nhau thấy chung một cuộc trò chuyện và không mất khi giáo viên phát hành bản mới. Câu hỏi và trả lời của một người bị xóa khi tài khoản bị xóa, và có trong bản xuất dữ liệu.
+
+### ❤️ Danh sách yêu thích & gợi ý khóa học
+
+`GET /api/wishlist`, `PUT /api/wishlist/{courseId}` (lưu một khóa đang bán, lưu lại không đổi gì), `DELETE /api/wishlist/{courseId}`. `GET /api/courses/recommended?limit=` gợi ý khóa cùng môn và cùng khối với các khóa học viên đã học hoặc đã lưu (khớp môn ưu tiên hơn khớp khối), trong cùng mức khớp thì khóa nhiều học viên hơn đứng trước; bỏ khóa đã sở hữu; chưa có lịch sử thì trả các khóa phổ biến nhất.
 
 ### 🎓 Chứng chỉ hoàn thành
 
-`POST /api/enrollments/{id}/certificate` cấp chứng chỉ khi học viên hoàn thành khóa (400 nếu chưa xong; gọi lại trả đúng chứng chỉ đã cấp, kể cả khi khóa được thêm bài sau đó). `GET` cùng đường dẫn đọc lại. Ai cũng kiểm tra được một mã dạng `EP-7K3Q-XM29-HD4B` (60 bit ngẫu nhiên, không đoán được) qua `GET /api/certificates/{code}` (không cần đăng nhập): trả tên học viên, khóa học, giáo viên và ngày cấp, không trả gì thêm. Chưa có bản PDF; hiện chỉ có dữ liệu để frontend tự dựng.
+`POST /api/enrollments/{id}/certificate` cấp chứng chỉ khi học viên hoàn thành khóa **và đã nộp bài cho mọi bài tập** của phiên bản mình học (chưa cần được chấm); 400 nếu chưa đủ; gọi lại trả đúng chứng chỉ đã cấp, kể cả khi khóa được thêm bài sau đó). `GET` cùng đường dẫn đọc lại. Ai cũng kiểm tra được một mã dạng `EP-7K3Q-XM29-HD4B` (60 bit ngẫu nhiên, không đoán được) qua `GET /api/certificates/{code}` (không cần đăng nhập): trả tên học viên, khóa học, giáo viên và ngày cấp, không trả gì thêm. Chưa có bản PDF; hiện chỉ có dữ liệu để frontend tự dựng.
 
 ### 💰 Hoàn tiền cho học viên
 
@@ -261,7 +273,7 @@ Bộ lọc `?status=` của danh sách đơn hàng nhận cả `Pending` lẫn `
 | Khóa | Mặc định | Ý nghĩa |
 | :--- | :--- | :--- |
 | `Admin:Email` / `Admin:Password` | (trống) | Tài khoản admin **đầu tiên**, chỉ tạo khi chưa có admin nào (mật khẩu ≥ 8 ký tự, có chữ và số). Đây là cách duy nhất để có admin ở Production |
-| `SEED_DEFAULT_PASSWORD` (biến môi trường) | `Demo@18102004` | Mật khẩu của các **tài khoản demo** do `Database:SeedDemoData` tạo (chỉ Development). Không liên quan tới admin ở trên. Đặt giá trị riêng nếu dùng chung môi trường |
+| `SEED_DEFAULT_PASSWORD` (biến môi trường) | `Demo@Dev-only-1` | Mật khẩu của các **tài khoản demo** do `Database:SeedDemoData` tạo (chỉ Development). Không liên quan tới admin ở trên. Đặt giá trị riêng nếu dùng chung môi trường |
 | `Database:SeedDemoData` | chỉ Development | Seed user/khoá học/đơn hàng giả. **Không bật ở Production** |
 | `JwtSettings:ExpiryMinutes` | `60` | Thời hạn access token (cho phép số lẻ) |
 | `RateLimiting:Enabled` | `true` | Rate limit theo user, hoặc theo IP khi chưa đăng nhập |
@@ -432,9 +444,12 @@ Các mục dưới đây không phải hướng dẫn chuẩn mà là giới h�
 - Alertmanager / kênh nhận cảnh báo chưa được cấu hình: cần nối vào hệ thống thông báo của bạn.
 - Thống kê học tập của giáo viên chưa đo trên dữ liệu lớn (truy vấn gom nhóm ở DB, không phân trang).
 - Tìm khóa học theo tên dùng chỉ mục trigram (`pg_trgm`, migration `AddCourseTitleSearchIndex`); nếu tài khoản DB không có quyền tạo extension thì migration vẫn chạy nhưng tìm kiếm không có chỉ mục (chậm hơn khi dữ liệu lớn).
-- Bài nộp và chứng chỉ chưa có trong bản xuất dữ liệu cá nhân (`GET /api/user/me/export`).
+- Bài tập bị xóa khỏi bản mới của khóa: bài đã nộp cho nó sẽ mất khi bản cũ bị dọn (không còn học viên nào dùng). Bản sao bài tập từ trước khi có `SourceAssignmentID` được gán nguồn theo tên bài trong migration `AddAssignmentLineage`, nên bài đã đổi tên có thể không nối được.
+- Giới hạn tần suất cho các endpoint công khai tra mã (kiểm tra chứng chỉ): 30 lần/phút mỗi client (policy `lookup`).
+- Doanh thu, thống kê tổng hợp và thống kê giáo viên đều loại các đơn `Refunded`; thống kê giáo viên có thêm `refundedOrders`, `refundedAmount`.
 - Hoàn tiền: bước trả tiền thật làm thủ công trên PayOS, hệ thống chỉ ghi lại; chưa có luồng tự động.
-- Các migration `AddAssignmentSubmissions`, `AddCertificates`, `AddRefundRequests` mới chỉ chạy được trên DB của test, chưa áp lên DB thật.
+- Các migration `AddAssignmentSubmissions`, `AddCertificates`, `AddRefundRequests`, `AddAssignmentLineage`, `AddLessonDiscussions`, `AddWishlist` mới chỉ chạy được trên DB của test, chưa áp lên DB thật.
+- Chưa làm: chứng chỉ dạng PDF, giỏ hàng nhiều khóa, đăng nhập Google/2FA, chia doanh thu và rút tiền cho giáo viên, quét file mồ côi trên Cloudinary; chưa đo hiệu năng các truy vấn thống kê/bài nộp trên dữ liệu lớn.
 
 **Khi đọc số đo**
 
