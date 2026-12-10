@@ -56,7 +56,7 @@ namespace Application.Features.Certificates
 
             var enrollment = await _db.Enrollments.AsNoTracking()
                 .Where(e => e.EnrollmentID == request.EnrollmentID)
-                .Select(e => new { e.StudentID, e.CourseID, Completed = e.CourseProgress.IsCompleted })
+                .Select(e => new { e.StudentID, e.CourseID, e.CourseVersionID, Completed = e.CourseProgress.IsCompleted })
                 .FirstOrDefaultAsync(ct)
                 ?? throw new NotFoundException("Enrollment not found");
             if (enrollment.StudentID != _currentUser.Id.Value)
@@ -70,6 +70,13 @@ namespace Application.Features.Certificates
             {
                 if (!enrollment.Completed)
                     throw new BadRequestException("Finish the whole course to get the certificate.");
+
+                // Every assignment of the version the student learns from must have been answered (marked or not)
+                var unanswered = await _db.Assignments.AsNoTracking()
+                    .CountAsync(a => _db.Chapters.Any(c => c.CourseVersionID == enrollment.CourseVersionID && c.Lessons.Any(l => l.LessonID == a.LessonID))
+                        && !_db.AssignmentSubmissions.Any(s => s.EnrollmentID == request.EnrollmentID && s.AssignmentID == a.AssignmentID), ct);
+                if (unanswered > 0)
+                    throw new BadRequestException($"Send your answer to the {unanswered} assignment(s) you have not done yet to get the certificate.");
 
                 certificate = new Certificate(Guid.NewGuid(), request.EnrollmentID, enrollment.StudentID, enrollment.CourseID);
                 repository.Add(certificate);

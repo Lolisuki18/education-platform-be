@@ -16,6 +16,7 @@ namespace API.Extensions
         public const string Upload = "upload";
         public const string Account = "account";
         public const string PasswordReset = "password-reset";
+        public const string Lookup = "lookup";
     }
 
     public class RateLimitingOptions
@@ -74,6 +75,10 @@ namespace API.Extensions
                 // Re-entering the password to delete an account, and the personal data download
                 options.AddPolicy(RateLimitPolicies.Account, context =>
                     Partition(context, "account", 5, TimeSpan.FromMinutes(10)));
+
+                // Public look-ups by a secret code (certificate check): enough for a person, too few to sweep codes
+                options.AddPolicy(RateLimitPolicies.Lookup, context =>
+                    Partition(context, "lookup", 30, TimeSpan.FromMinutes(1)));
 
                 // A video is uploaded as many chunks, so this is generous per user but still bounded
                 options.AddPolicy(RateLimitPolicies.Upload, context =>
