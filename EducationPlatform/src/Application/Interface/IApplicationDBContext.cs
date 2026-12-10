@@ -17,9 +17,13 @@ namespace Application.Interface
         DbSet<Enrollment> Enrollments { get; }
         DbSet<Order> Orders { get; }
         DbSet<DuplicatePayment> DuplicatePayments { get; }
+        DbSet<RefundRequest> RefundRequests { get; }
         DbSet<CourseReview> CourseReviews { get; }
         DbSet<CourseVersion> CourseVersions { get; }
         DbSet<Chapter> Chapters { get; }
+        DbSet<Assignment> Assignments { get; }
+        DbSet<AssignmentSubmission> AssignmentSubmissions { get; }
+        DbSet<Certificate> Certificates { get; }
 
         // Add other sets as needed for queries
 
