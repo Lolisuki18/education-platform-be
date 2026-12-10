@@ -84,8 +84,8 @@ namespace IntegrationTests.Controllers
                 schemas[name]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()).ToArray();
 
             // A client generated from the document must be able to read what the server sends
-            Values(v1, "OrderStatus").Should().BeEquivalentTo("Created", "Pending", "Cancelled");
-            Values(v2, "OrderStatusV2").Should().BeEquivalentTo("Created", "Paid", "Cancelled");
+            Values(v1, "OrderStatus").Should().BeEquivalentTo("Created", "Pending", "Cancelled", "Refunded");
+            Values(v2, "OrderStatusV2").Should().BeEquivalentTo("Created", "Paid", "Cancelled", "Refunded");
         }
 
         [Fact]

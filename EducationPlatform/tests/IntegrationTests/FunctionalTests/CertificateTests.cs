@@ -1,0 +1,105 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Domain.AcademicManagement.Aggregate;
+using Domain.CourseManagement.Aggregate;
+using Domain.EnrollmentManagement.Aggregate;
+using Domain.EnrollmentManagement.Entity;
+using Domain.IdentityManagement.Aggregate;
+using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Xunit;
+
+namespace IntegrationTests.FunctionalTests
+{
+    /// <summary>A student who finishes a course gets a certificate that anybody can check by its code.</summary>
+    public class CertificateTests : IntegrationTestBase
+    {
+        public CertificateTests(CustomWebApplicationFactory factory) : base(factory)
+        {
+        }
+
+        private async Task<Guid> CreateEnrollmentAsync(bool finished)
+        {
+            return await ExecuteDbContextAsync(async db =>
+            {
+                var teacher = await db.Set<User>().FirstAsync(u => u.Email == "teacher@example.com");
+                var student = await db.Set<User>().FirstAsync(u => u.Email == "student@example.com");
+                var course = new Course(Guid.NewGuid(), "Certified course", "About", 10000m, "t.jpg", "cert-" + Guid.NewGuid().ToString("N")[..6], "none", "learn",
+                    teacher.UserID, (await db.Set<Grade>().FirstAsync()).GradeID, (await db.Set<Subject>().FirstAsync()).SubjectID, DateTime.UtcNow);
+                var chapter = course.AddChapter("Chapter", "Basics", 1);
+                var lesson = chapter.AddLesson("A", "o", "d", "https://example.com/a.mp4");
+                course.MarkAsPublished(DateTime.UtcNow);
+                db.Set<Course>().Add(course);
+
+                var enrollment = new Enrollment(Guid.NewGuid(), student.UserID, course.CourseID, null);
+                var chapterProgress = enrollment.CourseProgress.AddChapterProgress(chapter.ChapterID);
+                var lessonProgress = chapterProgress.AddLessonProgress(lesson.LessonID);
+                if (finished)
+                    lessonProgress.MarkCompleted();
+
+                var structure = new CourseStructure(new Dictionary<Guid, IReadOnlyDictionary<Guid, IReadOnlySet<Guid>>>
+                {
+                    [chapter.ChapterID] = new Dictionary<Guid, IReadOnlySet<Guid>> { [lesson.LessonID] = new HashSet<Guid>() }
+                });
+                enrollment.CourseProgress.RecalculateCompletion(structure);
+
+                db.Set<Enrollment>().Add(enrollment);
+                await db.SaveChangesAsync();
+                return enrollment.EnrollmentID;
+            });
+        }
+
+        [Fact]
+        public async Task AStudentWhoFinished_GetsOneCertificate_ThatAnybodyCanCheck()
+        {
+            var enrollmentId = await CreateEnrollmentAsync(finished: true);
+            var student = await CreateAuthenticatedClientAsync("student@example.com", "Password123!");
+
+            var first = await student.PostAsync($"/api/enrollments/{enrollmentId}/certificate", null);
+            first.StatusCode.Should().Be(HttpStatusCode.OK, await first.Content.ReadAsStringAsync());
+            using var firstDoc = JsonDocument.Parse(await first.Content.ReadAsStringAsync());
+            var code = firstDoc.RootElement.GetProperty("data").GetProperty("code").GetString()!;
+            code.Should().MatchRegex("^EP-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$");
+            firstDoc.RootElement.GetProperty("data").GetProperty("courseTitle").GetString().Should().Be("Certified course");
+
+            // Asking again gives the same one, and it can be read back
+            using var again = JsonDocument.Parse(await (await student.PostAsync($"/api/enrollments/{enrollmentId}/certificate", null)).Content.ReadAsStringAsync());
+            again.RootElement.GetProperty("data").GetProperty("code").GetString().Should().Be(code);
+            (await ExecuteDbContextAsync(db => db.Set<Certificate>().CountAsync(c => c.EnrollmentID == enrollmentId))).Should().Be(1);
+            (await student.GetAsync($"/api/enrollments/{enrollmentId}/certificate")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+            // Anybody can check the code, without signing in (and in lower case)
+            var anonymous = Factory.CreateClient();
+            var check = await anonymous.GetAsync($"/api/certificates/{code.ToLowerInvariant()}");
+            check.StatusCode.Should().Be(HttpStatusCode.OK, await check.Content.ReadAsStringAsync());
+            using var checkDoc = JsonDocument.Parse(await check.Content.ReadAsStringAsync());
+            var data = checkDoc.RootElement.GetProperty("data");
+            data.GetProperty("valid").GetBoolean().Should().BeTrue();
+            data.GetProperty("studentName").GetString().Should().Be("Student User");
+            data.GetProperty("courseTitle").GetString().Should().Be("Certified course");
+            data.GetProperty("teacherName").GetString().Should().Be("Teacher User");
+
+            (await anonymous.GetAsync("/api/certificates/EP-AAAA-AAAA-AAAA")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+
+        [Fact]
+        public async Task ThereIsNoCertificate_UntilTheCourseIsFinished_AndOnlyForItsOwner()
+        {
+            var enrollmentId = await CreateEnrollmentAsync(finished: false);
+            var student = await CreateAuthenticatedClientAsync("student@example.com", "Password123!");
+
+            (await student.PostAsync($"/api/enrollments/{enrollmentId}/certificate", null)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await student.GetAsync($"/api/enrollments/{enrollmentId}/certificate")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+            // Somebody else's enrollment is not theirs to certify
+            var finishedId = await CreateEnrollmentAsync(finished: true);
+            var teacher = await CreateAuthenticatedClientAsync("teacher@example.com", "Password123!");
+            (await teacher.PostAsync($"/api/enrollments/{finishedId}/certificate", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+    }
+}
