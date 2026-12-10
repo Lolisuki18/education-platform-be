@@ -18,6 +18,7 @@ namespace Infrastructure.Persistence.Configurations
             entity.Property(a => a.Description).HasMaxLength(2000);
             entity.Property(a => a.MaxScore).IsRequired();
             entity.Property(a => a.LessonID).IsRequired();
+            entity.HasIndex(a => a.SourceAssignmentID);
         }
     }
 }
