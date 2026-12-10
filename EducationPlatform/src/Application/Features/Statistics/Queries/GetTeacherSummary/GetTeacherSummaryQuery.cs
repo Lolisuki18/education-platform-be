@@ -16,6 +16,10 @@ namespace Application.Features.Statistics.Queries.GetTeacherSummary
         public int ActiveStudents { get; set; }
         public double AverageRating { get; set; }
         public decimal TotalRevenue { get; set; }
+
+        /// <summary>Orders of the teacher's courses that were refunded, and the teacher's share of them (not in <see cref="TotalRevenue"/>).</summary>
+        public int RefundedOrders { get; set; }
+        public decimal RefundedAmount { get; set; }
         public Dictionary<string, int> CourseStatusDistribution { get; set; } = new();
         public List<MonthlyRevenuePointDTO> MonthlyRevenue { get; set; } = new();
     }
@@ -73,8 +77,16 @@ namespace Application.Features.Statistics.Queries.GetTeacherSummary
             // 4. Total Revenue (teacher's share from paid orders of their courses)
             var totalRevenue = await _context.Orders
                 .AsNoTracking()
-                .Where(o => o.Course.TeacherID == teacherId && o.PaidAt != null)
+                .Where(o => o.Course.TeacherID == teacherId && o.PaidAt != null && o.Status != Domain.OrderManagement.Enum.OrderStatus.Refunded)
                 .SumAsync(o => o.TeacherAmount, cancellationToken);
+
+            // 4b. Refunds: money that went back to students, so the teacher can see why revenue is lower than sales
+            var refunded = await _context.Orders
+                .AsNoTracking()
+                .Where(o => o.Course.TeacherID == teacherId && o.Status == Domain.OrderManagement.Enum.OrderStatus.Refunded)
+                .GroupBy(o => 1)
+                .Select(g => new { Count = g.Count(), Amount = g.Sum(o => o.TeacherAmount) })
+                .FirstOrDefaultAsync(cancellationToken);
 
             // 5. Course Status Distribution
             var courseStatusGroup = await _context.Courses
@@ -104,7 +116,7 @@ namespace Application.Features.Statistics.Queries.GetTeacherSummary
             var sixMonthsAgo = DateTime.UtcNow.AddMonths(-6);
             var revenueByMonth = await _context.Orders
                 .AsNoTracking()
-                .Where(o => o.Course.TeacherID == teacherId && o.PaidAt != null && o.PaidAt >= sixMonthsAgo)
+                .Where(o => o.Course.TeacherID == teacherId && o.PaidAt != null && o.Status != Domain.OrderManagement.Enum.OrderStatus.Refunded && o.PaidAt >= sixMonthsAgo)
                 .GroupBy(o => new { o.PaidAt!.Value.Year, o.PaidAt!.Value.Month })
                 .Select(g => new { g.Key.Year, g.Key.Month, Revenue = g.Sum(o => o.TeacherAmount) })
                 .ToListAsync(cancellationToken);
@@ -132,6 +144,8 @@ namespace Application.Features.Statistics.Queries.GetTeacherSummary
                 ActiveStudents = activeStudents,
                 AverageRating = averageRating,
                 TotalRevenue = totalRevenue,
+                RefundedOrders = refunded?.Count ?? 0,
+                RefundedAmount = refunded?.Amount ?? 0,
                 CourseStatusDistribution = distribution,
                 MonthlyRevenue = monthlyRevenueList
             };

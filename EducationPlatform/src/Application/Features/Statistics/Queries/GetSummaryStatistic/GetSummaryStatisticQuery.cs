@@ -52,7 +52,7 @@ namespace Application.Features.Statistics.Queries.GetSummaryStatistic
             // 4. Revenue Summary: Revenue MUST keep the time filter to report by week/month/year
             var revenue = await _context.Orders
                 .AsNoTracking()
-                .Where(o => o.CreatedAt >= from && o.CreatedAt <= to && o.PaidAt != null)
+                .Where(o => o.CreatedAt >= from && o.CreatedAt <= to && o.PaidAt != null && o.Status != Domain.OrderManagement.Enum.OrderStatus.Refunded)
                 .Select(o => new { o.PlatformAmount, o.TeacherAmount })
                 .ToListAsync(cancellationToken);
 
