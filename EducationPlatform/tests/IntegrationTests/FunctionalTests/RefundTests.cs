@@ -96,6 +96,14 @@ namespace IntegrationTests.FunctionalTests
             (await ExecuteDbContextAsync(db => db.Set<Enrollment>().AnyAsync(e => e.EnrollmentID == s.EnrollmentId))).Should().BeFalse();
             (await student.GetAsync($"/api/enrollments/{s.EnrollmentId}")).StatusCode.Should().NotBe(HttpStatusCode.OK);
 
+            // The sale no longer counts as revenue; the teacher sees it as refunded
+            var teacher = await CreateAuthenticatedClientAsync("teacher@example.com", "Password123!");
+            using var summary = JsonDocument.Parse(await teacher.GetStringAsync("/api/statistics/teacher/summary"));
+            var summaryData = summary.RootElement.GetProperty("data");
+            summaryData.GetProperty("refundedOrders").GetInt32().Should().Be(1);
+            summaryData.GetProperty("refundedAmount").GetDecimal().Should().Be(8500m);
+            summaryData.GetProperty("totalRevenue").GetDecimal().Should().Be(0m);
+
             using var mine = JsonDocument.Parse(await student.GetStringAsync("/api/refund-requests/mine"));
             mine.RootElement.GetProperty("data").EnumerateArray().Single().GetProperty("status").GetString().Should().Be("Approved");
         }
