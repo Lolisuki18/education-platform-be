@@ -16,6 +16,9 @@ namespace API.Models.Orders
 
         /// <summary>Not paid in time, or abandoned.</summary>
         Cancelled = 3,
+
+        /// <summary>The money was returned to the student.</summary>
+        Refunded = 4,
     }
 
     /// <summary>An order as API v2 returns it. Same fields as v1; only the name of the paid state differs.</summary>
@@ -45,6 +48,7 @@ namespace API.Models.Orders
                 OrderStatus.Created => OrderStatusV2.Created,
                 OrderStatus.Paid => OrderStatusV2.Paid,
                 OrderStatus.Cancelled => OrderStatusV2.Cancelled,
+                OrderStatus.Refunded => OrderStatusV2.Refunded,
                 _ => throw new InvalidOperationException($"Unknown order status {order.Status}.")
             },
             CreatedAt = order.CreatedAt,
