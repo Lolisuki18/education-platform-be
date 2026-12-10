@@ -59,6 +59,14 @@ namespace Application.Features.Users.Commands
             // Notifications are personal and have no value without the person; cleaning up late is harmless
             // because the retention job removes them as well
             await unitOfWork.GetRepository<INotificationRepository>().DeleteAllForUserAsync(user.UserID, cancellationToken);
+
+            // What the person wrote as answers to assignments is personal text; the marks and certificates keep only ids
+            await unitOfWork.GetRepository<Domain.EnrollmentManagement.Aggregate.IAssignmentSubmissionRepository>()
+                .DeleteAllForStudentAsync(user.UserID, cancellationToken);
+            await unitOfWork.GetRepository<Domain.EnrollmentManagement.Aggregate.IWishlistRepository>()
+                .DeleteAllForStudentAsync(user.UserID, cancellationToken);
+            await unitOfWork.GetRepository<Domain.DiscussionManagement.Aggregate.ILessonQuestionRepository>()
+                .DeleteAllForStudentAsync(user.UserID, cancellationToken);
         }
     }
 }

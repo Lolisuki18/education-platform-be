@@ -24,6 +24,9 @@ namespace Application.Interface
         DbSet<Assignment> Assignments { get; }
         DbSet<AssignmentSubmission> AssignmentSubmissions { get; }
         DbSet<Certificate> Certificates { get; }
+        DbSet<WishlistItem> WishlistItems { get; }
+        DbSet<Domain.DiscussionManagement.Aggregate.LessonQuestion> LessonQuestions { get; }
+        DbSet<Domain.DiscussionManagement.Aggregate.QuestionAnswer> QuestionAnswers { get; }
 
         // Add other sets as needed for queries
 

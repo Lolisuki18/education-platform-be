@@ -10,6 +10,10 @@ namespace Application.Results
         public List<ExportedReview> Reviews { get; set; } = new();
         public List<ExportedComplaint> Complaints { get; set; } = new();
         public List<ExportedNotification> Notifications { get; set; } = new();
+        public List<ExportedAssignmentSubmission> AssignmentSubmissions { get; set; } = new();
+        public List<ExportedCertificate> Certificates { get; set; } = new();
+        public List<ExportedQuestion> Questions { get; set; } = new();
+        public List<ExportedRefundRequest> RefundRequests { get; set; } = new();
 
         /// <summary>Courses the person teaches (empty for students).</summary>
         public List<ExportedCourse> CoursesTaught { get; set; } = new();
@@ -70,6 +74,41 @@ namespace Application.Results
         public string Message { get; set; } = string.Empty;
         public DateTime CreatedAt { get; set; }
         public DateTime? ReadAt { get; set; }
+    }
+
+    public class ExportedAssignmentSubmission
+    {
+        public string AssignmentTitle { get; set; } = string.Empty;
+        public string Content { get; set; } = string.Empty;
+        public DateTime SubmittedAt { get; set; }
+        public int? Score { get; set; }
+        public string? Feedback { get; set; }
+        public DateTime? GradedAt { get; set; }
+    }
+
+    public class ExportedQuestion
+    {
+        public string CourseTitle { get; set; } = string.Empty;
+        public string Body { get; set; } = string.Empty;
+        public DateTime CreatedAt { get; set; }
+        public List<string> RepliesByYou { get; set; } = new();
+    }
+
+    public class ExportedCertificate
+    {
+        public string Code { get; set; } = string.Empty;
+        public string CourseTitle { get; set; } = string.Empty;
+        public DateTime IssuedAt { get; set; }
+    }
+
+    public class ExportedRefundRequest
+    {
+        public string CourseTitle { get; set; } = string.Empty;
+        public decimal Amount { get; set; }
+        public string Reason { get; set; } = string.Empty;
+        public string Status { get; set; } = string.Empty;
+        public DateTime RequestedAt { get; set; }
+        public string? ResolutionNote { get; set; }
     }
 
     public class ExportedCourse
