@@ -15,5 +15,8 @@ namespace Domain.OrderManagement.Enum
 
         /// <summary>Not paid in time, or abandoned. A payment that still arrives later reactivates the order.</summary>
         Cancelled = 3,
+
+        /// <summary>The money was returned to the student after a refund request was approved. It no longer counts as revenue.</summary>
+        Refunded = 4,
     }
 }
