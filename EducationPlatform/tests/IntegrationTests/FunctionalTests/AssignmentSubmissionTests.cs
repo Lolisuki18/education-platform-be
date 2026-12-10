@@ -117,5 +117,49 @@ namespace IntegrationTests.FunctionalTests
             // Nobody else sees the answer of the student
             (await otherTeacher.GetAsync(url)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
+
+        [Fact]
+        public async Task TheAnswer_FollowsTheStudentToTheNewVersion_OfTheSameAssignment()
+        {
+            var s = await CreateCourseWithAssignmentAsync();
+            var student = await CreateAuthenticatedClientAsync("student@example.com", "Password123!");
+            var teacher = await CreateAuthenticatedClientAsync("teacher@example.com", "Password123!");
+            var admin = await CreateAuthenticatedClientAsync("admin@example.com", "Password123!");
+            (await student.PutAsJsonAsync($"/api/enrollments/{s.EnrollmentId}/assignments/{s.AssignmentId}/submission", new { Content = "version one" })).StatusCode.Should().Be(HttpStatusCode.OK);
+
+            // The teacher publishes a new version (a copy: the assignment gets a new id and remembers where it came from)
+            (await teacher.PostAsync($"/api/courses/{s.CourseId}/draft", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await teacher.PostAsync($"/api/courses/{s.CourseId}/submit", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await admin.PostAsJsonAsync("/api/courses/review", new { CourseID = s.CourseId, AdminNote = "ok" })).StatusCode.Should().Be(HttpStatusCode.OK);
+            var copied = await ExecuteDbContextAsync(db => db.Set<Domain.CourseManagement.Entity.Assignment>()
+                .Where(a => a.SourceAssignmentID == s.AssignmentId).Select(a => a.AssignmentID).SingleAsync());
+
+            (await student.PostAsync($"/api/enrollments/{s.EnrollmentId}/upgrade", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+            // The answer is now on the assignment of the new version, and the student still sees it there
+            (await ExecuteDbContextAsync(db => db.Set<AssignmentSubmission>().Where(x => x.EnrollmentID == s.EnrollmentId).Select(x => x.AssignmentID).SingleAsync()))
+                .Should().Be(copied);
+            using var mine = JsonDocument.Parse(await student.GetStringAsync($"/api/enrollments/{s.EnrollmentId}/assignments/{copied}/submission"));
+            mine.RootElement.GetProperty("data").GetProperty("content").GetString().Should().Be("version one");
+        }
+
+        [Fact]
+        public async Task TheAnswers_AreInThePersonalDataDownload_AndGoWhenTheAccountIsErased()
+        {
+            var s = await CreateCourseWithAssignmentAsync();
+            var student = await CreateAuthenticatedClientAsync("student@example.com", "Password123!");
+            (await student.PutAsJsonAsync($"/api/enrollments/{s.EnrollmentId}/assignments/{s.AssignmentId}/submission", new { Content = "my private answer" })).StatusCode.Should().Be(HttpStatusCode.OK);
+
+            using var export = JsonDocument.Parse(await student.GetStringAsync("/api/user/me/export"));
+            var items = export.RootElement.GetProperty("data").GetProperty("assignmentSubmissions").EnumerateArray().ToList();
+            items.Should().ContainSingle();
+            items[0].GetProperty("content").GetString().Should().Be("my private answer");
+            items[0].GetProperty("assignmentTitle").GetString().Should().Be("Essay");
+
+            var erase = new HttpRequestMessage(HttpMethod.Delete, "/api/user/me") { Content = JsonContent.Create(new { Password = "Password123!" }) };
+            var erased = await student.SendAsync(erase);
+            erased.StatusCode.Should().Be(HttpStatusCode.OK, await erased.Content.ReadAsStringAsync());
+            (await ExecuteDbContextAsync(db => db.Set<AssignmentSubmission>().CountAsync(x => x.EnrollmentID == s.EnrollmentId))).Should().Be(0);
+        }
     }
 }

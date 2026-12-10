@@ -23,7 +23,7 @@ namespace IntegrationTests.FunctionalTests
         {
         }
 
-        private async Task<Guid> CreateEnrollmentAsync(bool finished)
+        private async Task<Guid> CreateEnrollmentAsync(bool finished, bool withAssignment = false)
         {
             return await ExecuteDbContextAsync(async db =>
             {
@@ -33,6 +33,8 @@ namespace IntegrationTests.FunctionalTests
                     teacher.UserID, (await db.Set<Grade>().FirstAsync()).GradeID, (await db.Set<Subject>().FirstAsync()).SubjectID, DateTime.UtcNow);
                 var chapter = course.AddChapter("Chapter", "Basics", 1);
                 var lesson = chapter.AddLesson("A", "o", "d", "https://example.com/a.mp4");
+                if (withAssignment)
+                    lesson.AddAssignment("Essay", "Write", 10);
                 course.MarkAsPublished(DateTime.UtcNow);
                 db.Set<Course>().Add(course);
 
@@ -100,6 +102,30 @@ namespace IntegrationTests.FunctionalTests
             var finishedId = await CreateEnrollmentAsync(finished: true);
             var teacher = await CreateAuthenticatedClientAsync("teacher@example.com", "Password123!");
             (await teacher.PostAsync($"/api/enrollments/{finishedId}/certificate", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+
+        [Fact]
+        public async Task TheCertificate_WaitsForEveryAssignmentToBeAnswered()
+        {
+            var enrollmentId = await CreateEnrollmentAsync(finished: true, withAssignment: true);
+            var student = await CreateAuthenticatedClientAsync("student@example.com", "Password123!");
+
+            var refused = await student.PostAsync($"/api/enrollments/{enrollmentId}/certificate", null);
+            refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await refused.Content.ReadAsStringAsync()).Should().Contain("assignment");
+
+            var assignmentId = await ExecuteDbContextAsync(async db =>
+            {
+                var courseId = await db.Set<Enrollment>().Where(e => e.EnrollmentID == enrollmentId).Select(e => e.CourseID).SingleAsync();
+                return await db.Set<Domain.CourseManagement.Entity.Assignment>()
+                    .Where(a => db.Set<Domain.CourseManagement.Entity.Lesson>().Any(l => l.LessonID == a.LessonID
+                        && db.Set<Domain.CourseManagement.Entity.Chapter>().Any(c => c.ChapterID == l.ChapterID
+                            && db.Set<Domain.CourseManagement.Entity.CourseVersion>().Any(v => v.CourseVersionID == c.CourseVersionID && v.CourseID == courseId))))
+                    .Select(a => a.AssignmentID).SingleAsync();
+            });
+            (await student.PutAsJsonAsync($"/api/enrollments/{enrollmentId}/assignments/{assignmentId}/submission", new { Content = "done" })).StatusCode.Should().Be(HttpStatusCode.OK);
+
+            (await student.PostAsync($"/api/enrollments/{enrollmentId}/certificate", null)).StatusCode.Should().Be(HttpStatusCode.OK);
         }
     }
 }
