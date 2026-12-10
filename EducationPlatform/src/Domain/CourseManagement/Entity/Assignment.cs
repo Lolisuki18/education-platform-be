@@ -12,6 +12,9 @@ namespace Domain.CourseManagement.Entity
         public int MaxScore { get; private set; }
 
         public Guid LessonID { get; private set; }
+
+        /// <summary>The first assignment this one was copied from (however many versions ago); null for an original.</summary>
+        public Guid? SourceAssignmentID { get; private set; }
         #endregion
 
         // EF Core calls this constructor and then fills the properties
@@ -32,7 +35,8 @@ namespace Domain.CourseManagement.Entity
             MaxScore = maxScore;
         }
 
-        internal Assignment CloneFor(Guid lessonId) => new(Guid.NewGuid(), Title, Description, MaxScore, lessonId);
+        internal Assignment CloneFor(Guid lessonId) =>
+            new(Guid.NewGuid(), Title, Description, MaxScore, lessonId) { SourceAssignmentID = SourceAssignmentID ?? AssignmentID };
 
         public Assignment(
             Guid assignmentId,

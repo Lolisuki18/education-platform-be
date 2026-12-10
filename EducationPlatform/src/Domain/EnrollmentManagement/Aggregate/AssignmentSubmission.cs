@@ -44,6 +44,15 @@ namespace Domain.EnrollmentManagement.Aggregate
             SubmittedAt = submittedAt ?? DateTime.UtcNow;
         }
 
+        /// <summary>The student moved to a newer version of the course: the answer follows to the same assignment there.</summary>
+        public void MoveToAssignment(Guid assignmentId)
+        {
+            if (assignmentId == Guid.Empty)
+                throw new DomainException("An assignment is required");
+
+            AssignmentID = assignmentId;
+        }
+
         /// <summary>The student sends a new answer in place of the old one. Once the teacher has graded it, it is final.</summary>
         public void Resubmit(string content, DateTime? at = null)
         {
