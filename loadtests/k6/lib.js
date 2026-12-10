@@ -7,7 +7,7 @@ export const BASE_URL = (__ENV.BASE_URL || 'http://localhost:8081').replace(/\/$
 export const API = `${BASE_URL}/api/v1`;
 
 // The demo data of the development stack (Database__SeedDemoData=true): student<N>@gmail.com, one shared password.
-export const DEMO_PASSWORD = __ENV.DEMO_PASSWORD || 'Demo@18102004';
+export const DEMO_PASSWORD = __ENV.DEMO_PASSWORD || 'Demo@Dev-only-1';
 // Must equal PayOS__ChecksumKey of the API under test (the development compose file uses this placeholder)
 export const CHECKSUM_KEY = __ENV.PAYOS_CHECKSUM_KEY || 'dev-checksum-key';
 
