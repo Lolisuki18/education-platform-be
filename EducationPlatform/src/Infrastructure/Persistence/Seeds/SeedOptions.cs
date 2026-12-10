@@ -14,7 +14,7 @@ namespace Infrastructure.Persistence.Seeds
         /// <summary>The first administrator of a real system. Created only when no admin exists yet.</summary>
         public AdminSeedOptions Admin { get; set; } = new();
 
-        public const string DefaultDemoPassword = "Demo@18102004";
+        public const string DefaultDemoPassword = "Demo@Dev-only-1";
     }
 
     public class AdminSeedOptions
