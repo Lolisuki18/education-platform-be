@@ -83,8 +83,10 @@ namespace Infrastructure.Implementation
             // ---------- Filters ----------
             if (!string.IsNullOrWhiteSpace(title))
             {
+                // Case-insensitive and escaped, in the form the trigram index on lower(Title) answers
+                var pattern = Application.Common.SearchPattern.Contains(title);
                 query = query.Where(c =>
-                    EF.Functions.Like(c.Title, $"%{title}%"));
+                    EF.Functions.Like(c.Title.ToLower(), pattern, Application.Common.SearchPattern.EscapeCharacter));
             }
 
             if (price.HasValue)
