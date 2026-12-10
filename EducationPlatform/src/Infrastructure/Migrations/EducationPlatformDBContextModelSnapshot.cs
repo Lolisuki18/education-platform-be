@@ -636,6 +636,90 @@ namespace Infrastructure.Migrations
                     b.ToTable("ViolatedPolicies");
                 });
 
+            modelBuilder.Entity("Domain.EnrollmentManagement.Aggregate.AssignmentSubmission", b =>
+                {
+                    b.Property<Guid>("SubmissionID")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AssignmentID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)");
+
+                    b.Property<Guid>("EnrollmentID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Feedback")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime?>("GradedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("GradedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("Score")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("StudentID")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("SubmissionID");
+
+                    b.HasIndex("AssignmentID");
+
+                    b.HasIndex("StudentID");
+
+                    b.HasIndex("EnrollmentID", "AssignmentID")
+                        .IsUnique();
+
+                    b.ToTable("AssignmentSubmissions");
+                });
+
+            modelBuilder.Entity("Domain.EnrollmentManagement.Aggregate.Certificate", b =>
+                {
+                    b.Property<Guid>("CertificateID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("CourseID")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EnrollmentID")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("IssuedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("StudentID")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("CertificateID");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("CourseID");
+
+                    b.HasIndex("EnrollmentID")
+                        .IsUnique();
+
+                    b.HasIndex("StudentID");
+
+                    b.ToTable("Certificates");
+                });
+
             modelBuilder.Entity("Domain.EnrollmentManagement.Aggregate.Enrollment", b =>
                 {
                     b.Property<Guid>("EnrollmentID")
@@ -1143,6 +1227,62 @@ namespace Infrastructure.Migrations
                     b.ToTable("Penalties");
                 });
 
+            modelBuilder.Entity("Domain.OrderManagement.Aggregate.RefundRequest", b =>
+                {
+                    b.Property<Guid>("RefundRequestID")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid>("CourseID")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OrderID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ResolutionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ResolvedByUserID")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("StudentID")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("RefundRequestID");
+
+                    b.HasIndex("CourseID");
+
+                    b.HasIndex("OrderID")
+                        .IsUnique();
+
+                    b.HasIndex("RequestedAt")
+                        .HasFilter("\"Status\" = 1");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("StudentID");
+
+                    b.ToTable("RefundRequests", (string)null);
+                });
+
             modelBuilder.Entity("Infrastructure.Persistence.Outbox.OutboxEmail", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1415,6 +1555,48 @@ namespace Infrastructure.Migrations
                     b.Navigation("Policy");
                 });
 
+            modelBuilder.Entity("Domain.EnrollmentManagement.Aggregate.AssignmentSubmission", b =>
+                {
+                    b.HasOne("Domain.CourseManagement.Entity.Assignment", null)
+                        .WithMany()
+                        .HasForeignKey("AssignmentID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.EnrollmentManagement.Aggregate.Enrollment", null)
+                        .WithMany()
+                        .HasForeignKey("EnrollmentID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.IdentityManagement.Aggregate.User", null)
+                        .WithMany()
+                        .HasForeignKey("StudentID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Domain.EnrollmentManagement.Aggregate.Certificate", b =>
+                {
+                    b.HasOne("Domain.CourseManagement.Aggregate.Course", null)
+                        .WithMany()
+                        .HasForeignKey("CourseID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Domain.EnrollmentManagement.Aggregate.Enrollment", null)
+                        .WithMany()
+                        .HasForeignKey("EnrollmentID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.IdentityManagement.Aggregate.User", null)
+                        .WithMany()
+                        .HasForeignKey("StudentID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Domain.EnrollmentManagement.Aggregate.Enrollment", b =>
                 {
                     b.HasOne("Domain.CourseManagement.Aggregate.Course", "Course")
@@ -1606,6 +1788,33 @@ namespace Infrastructure.Migrations
                     b.Navigation("Course");
 
                     b.Navigation("Teacher");
+                });
+
+            modelBuilder.Entity("Domain.OrderManagement.Aggregate.RefundRequest", b =>
+                {
+                    b.HasOne("Domain.CourseManagement.Aggregate.Course", "Course")
+                        .WithMany()
+                        .HasForeignKey("CourseID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Domain.OrderManagement.Aggregate.Order", "Order")
+                        .WithMany()
+                        .HasForeignKey("OrderID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Domain.IdentityManagement.Aggregate.User", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Course");
+
+                    b.Navigation("Order");
+
+                    b.Navigation("Student");
                 });
 
             modelBuilder.Entity("Domain.AcademicManagement.Aggregate.Subject", b =>

@@ -55,6 +55,7 @@ namespace Infrastructure.Persistence
         public DbSet<Coupon> Coupons => Set<Coupon>();
         public DbSet<Order> Orders => Set<Order>();
         public DbSet<DuplicatePayment> DuplicatePayments => Set<DuplicatePayment>();
+        public DbSet<RefundRequest> RefundRequests => Set<RefundRequest>();
         public DbSet<Penalty> Penalties => Set<Penalty>();
 
         // ====================
@@ -65,6 +66,8 @@ namespace Infrastructure.Persistence
         public DbSet<ChapterProgress> ChapterProgresses => Set<ChapterProgress>();
         public DbSet<LessonProgress> LessonProgresses => Set<LessonProgress>();
         public DbSet<QuizProgress> QuizProgresses => Set<QuizProgress>();
+        public DbSet<AssignmentSubmission> AssignmentSubmissions => Set<AssignmentSubmission>();
+        public DbSet<Certificate> Certificates => Set<Certificate>();
 
 
         // ====================
