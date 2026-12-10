@@ -111,6 +111,10 @@ namespace IntegrationTests.FunctionalTests
             // Students cannot read it
             var student = await CreateAuthenticatedClientAsync("student@example.com", "Password123!");
             (await student.GetAsync($"/api/statistics/teacher/courses/{s.CourseId}/learning")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+            // Nor can another teacher: the course does not exist for them
+            var other = await CreateAuthenticatedClientAsync("teacher2@example.com", "Password123!");
+            (await other.GetAsync($"/api/statistics/teacher/courses/{s.CourseId}/learning")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         }
 
         [Fact]

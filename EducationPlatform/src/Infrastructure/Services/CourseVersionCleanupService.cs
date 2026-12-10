@@ -80,28 +80,24 @@ namespace Infrastructure.Services
 
         private async Task RunOnceAsync(EducationPlatformDBContext db, IStorageService storage, CancellationToken stoppingToken)
         {
+            var moved = await UpgradeUntouchedAsync(db, stoppingToken);
+            if (moved > 0)
+                _logger.LogInformation("Moved {Count} students who had not started to the new version of their course.", moved);
+
+            var (mode, age) = SweepSettings();
+            if (!mode.Equals("Off", StringComparison.OrdinalIgnoreCase))
             {
-                {
-                    var moved = await UpgradeUntouchedAsync(db, stoppingToken);
-                    if (moved > 0)
-                        _logger.LogInformation("Moved {Count} students who had not started to the new version of their course.", moved);
-
-                    var (mode, age) = SweepSettings();
-                    if (!mode.Equals("Off", StringComparison.OrdinalIgnoreCase))
-                    {
-                        var dryRun = !mode.Equals("Delete", StringComparison.OrdinalIgnoreCase);
-                        var swept = await SweepUnattachedFilesAsync(db, storage, age, dryRun, stoppingToken);
-                        if (swept > 0)
-                            _logger.LogInformation(dryRun
-                                ? "Dry run: {Count} uploaded files that nothing uses would be deleted (set Storage:UnattachedSweepMode to Delete to do it)."
-                                : "Deleted {Count} uploaded files that nothing uses.", swept);
-                    }
-
-                    var removed = await CleanAsync(db, storage, stoppingToken);
-                    if (removed > 0)
-                        _logger.LogInformation("Removed {Count} course versions that no student uses any more.", removed);
-                }
+                var dryRun = !mode.Equals("Delete", StringComparison.OrdinalIgnoreCase);
+                var swept = await SweepUnattachedFilesAsync(db, storage, age, dryRun, stoppingToken);
+                if (swept > 0)
+                    _logger.LogInformation(dryRun
+                        ? "Dry run: {Count} uploaded files that nothing uses would be deleted (set Storage:UnattachedSweepMode to Delete to do it)."
+                        : "Deleted {Count} uploaded files that nothing uses.", swept);
             }
+
+            var removed = await CleanAsync(db, storage, stoppingToken);
+            if (removed > 0)
+                _logger.LogInformation("Removed {Count} course versions that no student uses any more.", removed);
         }
 
         /// <summary>

@@ -325,3 +325,5 @@ Mỗi request được gắn một `CorrelationId` (đọc từ header `X-Correl
 - **`.github/dependabot.yml`**: mỗi tuần mở PR nâng NuGet (gộp minor/patch thành một PR), GitHub Actions và image Docker. Bỏ qua bản major của EF Core/ASP.NET/image .NET (app đang ở .NET 10 LTS).
 - **`.github/workflows/load-test.yml`**: mỗi đêm (và chạy tay được) dựng stack với overlay load test rồi chạy 4 kịch bản k6; vượt ngưỡng p95/tỉ lệ lỗi thì run đỏ. Không chạy trên PR vì runner dùng chung nên số đo dao động, hãy xem theo xu hướng.
 - **`.github/workflows/codeql.yml`**: quét bảo mật tĩnh (CodeQL) cho code C#.
+
+> Lưu ý về phiên bản khóa học: `POST /api/courses/{id}/draft?basedOn={versionId}` tạo bản nháp từ một bản cũ để quay lại nội dung đó; chương, bài và quiz được khôi phục, nhưng **mô tả và ảnh bìa không** (chúng nằm trên khóa học, không thuộc phiên bản) nên bản nháp vẫn giữ mô tả/ảnh hiện tại. Job dọn dẹp nền dùng khoá advisory của PostgreSQL để chỉ chạy trên một instance; khoá này gắn với một connection nên **không dùng được qua PgBouncer ở chế độ transaction pooling** (dùng session pooling hoặc kết nối thẳng).
