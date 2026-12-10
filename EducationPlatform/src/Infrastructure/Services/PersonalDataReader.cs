@@ -112,6 +112,61 @@ namespace Infrastructure.Services
                 })
                 .ToListAsync(cancellationToken);
 
+            var submissions = await _db.AssignmentSubmissions
+                .AsNoTracking()
+                .Where(s => s.StudentID == userId)
+                .OrderByDescending(s => s.SubmittedAt)
+                .Select(s => new ExportedAssignmentSubmission
+                {
+                    AssignmentTitle = _db.Assignments.Where(a => a.AssignmentID == s.AssignmentID).Select(a => a.Title).FirstOrDefault() ?? string.Empty,
+                    Content = s.Content,
+                    SubmittedAt = s.SubmittedAt,
+                    Score = s.Score,
+                    Feedback = s.Feedback,
+                    GradedAt = s.GradedAt
+                })
+                .ToListAsync(cancellationToken);
+
+            var questions = await _db.LessonQuestions
+                .AsNoTracking()
+                .Where(q => q.StudentID == userId)
+                .OrderByDescending(q => q.CreatedAt)
+                .Select(q => new ExportedQuestion
+                {
+                    CourseTitle = _db.Courses.Where(x => x.CourseID == q.CourseID).Select(x => x.Title).FirstOrDefault() ?? string.Empty,
+                    Body = q.Body,
+                    CreatedAt = q.CreatedAt,
+                    RepliesByYou = _db.QuestionAnswers.Where(a => a.QuestionID == q.QuestionID && a.AuthorID == userId).OrderBy(a => a.CreatedAt).Select(a => a.Body).ToList()
+                })
+                .ToListAsync(cancellationToken);
+
+            var certificates = await _db.Certificates
+                .AsNoTracking()
+                .Where(c => c.StudentID == userId)
+                .OrderByDescending(c => c.IssuedAt)
+                .Select(c => new ExportedCertificate
+                {
+                    Code = c.Code,
+                    CourseTitle = _db.Courses.Where(x => x.CourseID == c.CourseID).Select(x => x.Title).FirstOrDefault() ?? string.Empty,
+                    IssuedAt = c.IssuedAt
+                })
+                .ToListAsync(cancellationToken);
+
+            var refunds = await _db.RefundRequests
+                .AsNoTracking()
+                .Where(r => r.StudentID == userId)
+                .OrderByDescending(r => r.RequestedAt)
+                .Select(r => new ExportedRefundRequest
+                {
+                    CourseTitle = r.Course.Title,
+                    Amount = r.Amount,
+                    Reason = r.Reason,
+                    Status = r.Status.ToString(),
+                    RequestedAt = r.RequestedAt,
+                    ResolutionNote = r.ResolutionNote
+                })
+                .ToListAsync(cancellationToken);
+
             var coursesTaught = await _db.Courses
                 .AsNoTracking()
                 .Where(c => c.TeacherID == userId)
@@ -132,6 +187,10 @@ namespace Infrastructure.Services
                 Reviews = reviews,
                 Complaints = complaints,
                 Notifications = notifications,
+                AssignmentSubmissions = submissions,
+                Certificates = certificates,
+                Questions = questions,
+                RefundRequests = refunds,
                 CoursesTaught = coursesTaught
             };
         }
