@@ -92,6 +92,8 @@ builder.Services.AddFrontendCors(builder.Configuration, builder.Environment);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddApplication();
 
+builder.Services.AddOptions<Application.Options.RefundOptions>()
+    .Bind(builder.Configuration.GetSection(Application.Options.RefundOptions.SectionName));
 builder.Services.AddOptions<Application.Options.NotificationOptions>()
     .Bind(builder.Configuration.GetSection(Application.Options.NotificationOptions.SectionName));
 builder.Services.AddScoped<Domain.Common.Interfaces.INotificationService, API.Services.HubNotificationService>();

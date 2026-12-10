@@ -18,8 +18,9 @@ Repository backend của **Education Platform**, nền tảng quản lý giáo d
 
 - **Quản lý khóa học:** Chương (Chapter), Bài học (Lesson), Tài liệu (Material), Bài tập (Assignment), Quiz, Chính sách; nội dung được chia **phiên bản** để sửa khi khóa đang bán (xem [Phiên bản nội dung khóa học](#-phiên-bản-nội-dung-khóa-học)).
 - **Quản lý học thuật:** Môn học (Subject) và hệ thống chấm điểm (Grading).
+- **Học tập:** nộp và chấm bài tập, chứng chỉ hoàn thành có mã kiểm tra công khai, thống kê học tập cho giáo viên.
 - **Media:** upload video theo chunk (có giới hạn kích thước/số chunk, gắn với người upload), lưu local hoặc Cloudinary. Video trên server **không công khai**: chỉ truy cập qua link có chữ ký và hạn dùng.
-- **Thanh toán:** tích hợp **PayOS**: webhook/redirect có xác thực chữ ký, xử lý idempotent, tự huỷ đơn hết hạn và hoàn lại coupon, đơn 0đ ghi danh ngay không qua PayOS.
+- **Thanh toán:** tích hợp **PayOS**: webhook/redirect có xác thực chữ ký, xử lý idempotent, tự huỷ đơn hết hạn và hoàn lại coupon, đơn 0đ ghi danh ngay không qua PayOS; học viên xin hoàn tiền, admin duyệt (xem [Hoàn tiền](#-hoàn-tiền-cho-học-viên)).
 - **Bảo mật:** xác thực và phân quyền bằng **JWT**.
 - **Thông báo:** lưu DB, đẩy realtime qua **SignalR** (`/courseHub`) và gửi kèm email (Gmail SMTP, đi qua hàng đợi `OutboxEmails` có retry), dùng cho duyệt khóa học, khóa mới chờ duyệt, khiếu nại.
 - **Observability:** logging có cấu trúc (**Serilog**), correlation ID theo request, health check tách liveness (`/healthz`) và readiness (`/readiness`, kiểm tra DB), trace/metric qua **OpenTelemetry (OTLP)** khi cấu hình.
@@ -208,6 +209,22 @@ Job nền chạy mỗi 24 giờ, **một instance tại một thời điểm** (
 | `Storage:UnattachedSweepMode` | `DryRun` (mặc định) / `Delete` / `Off` | `DryRun` chỉ ghi log những file sẽ xóa; `Delete` xóa thật; `Off` tắt bước quét |
 | `Storage:UnattachedSweepDays` | `7` | Tuổi tối thiểu của file trước khi bị coi là mồ côi |
 
+### 📝 Nộp bài tập & chấm điểm
+
+- Học viên gửi (hoặc thay, cho tới khi được chấm) bài làm bằng văn bản: `PUT /api/enrollments/{enrollmentId}/assignments/{assignmentId}/submission` `{ "content" }` (tối đa 10.000 ký tự). Chỉ nộp được bài tập thuộc **phiên bản khóa học học viên đang học**. Xem lại bài, điểm và nhận xét: `GET` cùng đường dẫn.
+- Giáo viên của khóa xem bài đã nộp (bài chờ chấm lên đầu) bằng `GET /api/courses/{courseId}/submissions?ungradedOnly=&pageIndex=&pageSize=` và chấm bằng `POST /api/submissions/{id}/grade` `{ "score", "feedback" }` (điểm từ 0 tới `maxScore` của bài tập; chấm lại được). Học viên nhận thông báo khi được chấm; bài đã chấm thì không sửa được nữa.
+- Chưa có: đính kèm file, và điểm bài tập chưa được tính vào tỷ lệ hoàn thành khóa học. Khi học viên chuyển sang bản mới của khóa, bài tập được nhân bản với ID mới nên bài đã nộp ở bản cũ không tự chuyển sang.
+
+### 🎓 Chứng chỉ hoàn thành
+
+`POST /api/enrollments/{id}/certificate` cấp chứng chỉ khi học viên hoàn thành khóa (400 nếu chưa xong; gọi lại trả đúng chứng chỉ đã cấp, kể cả khi khóa được thêm bài sau đó). `GET` cùng đường dẫn đọc lại. Ai cũng kiểm tra được một mã dạng `EP-7K3Q-XM29-HD4B` (60 bit ngẫu nhiên, không đoán được) qua `GET /api/certificates/{code}` (không cần đăng nhập): trả tên học viên, khóa học, giáo viên và ngày cấp, không trả gì thêm. Chưa có bản PDF; hiện chỉ có dữ liệu để frontend tự dựng.
+
+### 💰 Hoàn tiền cho học viên
+
+1. `POST /api/orders/{orderId}/refund-request` `{ "reason" }`: chỉ cho đơn đã thanh toán (không phải đơn 0đ), trong `Refunds:WindowDays` ngày (mặc định 7) kể từ lúc trả tiền, khi học viên chưa học quá `Refunds:MaxCompletionPercent`% khóa (mặc định 20) và chưa nhận chứng chỉ. Mỗi đơn chỉ yêu cầu được một lần. `GET /api/refund-requests/mine` xem các yêu cầu của mình.
+2. Admin xem hàng chờ ở `GET /api/v2/admin/refunds?status=Pending` (cũ nhất trước), **hoàn tiền thủ công trên trang quản trị PayOS** (PayOS không có API hoàn tiền) rồi ghi lại: `POST /api/v2/admin/refunds/{id}/approve` `{ "note": "<mã giao dịch>" }` hoặc `.../reject` `{ "note": "<lý do>" }`.
+3. Khi duyệt: đơn chuyển sang trạng thái `Refunded` (không còn tính vào doanh thu), **ghi danh của học viên bị xóa cùng tiến độ, bài nộp và chứng chỉ** (học viên mua lại được nếu muốn) và học viên nhận thông báo. Từ chối thì học viên giữ khóa học.
+
 ### 🔀 Phiên bản API
 
 Mọi endpoint truy cập được qua `/api/...` (như trước đây, = v1), `/api/v1/...` và `/api/v2/...`. Swagger có hai tài liệu: `/swagger/v1/swagger.json` và `/swagger/v2/swagger.json`.
@@ -270,6 +287,7 @@ Bộ lọc `?status=` của danh sách đơn hàng nhận cả `Pending` lẫn `
 | `OutputCache:Enabled` / `PublicSeconds` | bật, 30 giây | Cache GET công khai (danh sách khoá học, lớp, môn…), **chỉ cho khách chưa đăng nhập** |
 | `Caching:Enabled` | `true` | Cache 2 phút cho báo cáo thống kê (theo người dùng và tham số) |
 | `Orders:ExpiredOrderCleanupEnabled` | `true` | Job huỷ đơn chưa thanh toán sau ~20 phút và hoàn lại coupon |
+| `Refunds:WindowDays` / `MaxCompletionPercent` | `7` / `20` | Học viên được xin hoàn tiền trong bao nhiêu ngày sau khi trả tiền, và khi đã học tối đa bao nhiêu % khóa |
 | `Redis__ConnectionString` | (trống) | Chia sẻ trạng thái giữa các instance, xem [Redis](#-redis-khi-chạy-nhiều-instance) |
 | `OpenTelemetry:OtlpEndpoint` | (trống = tắt) | Địa chỉ OTLP collector để xuất trace + metric |
 | `Logging:File:Enabled` | chỉ Development | Ghi log ra file `logs/` (container nên chỉ log ra console) |
@@ -413,6 +431,10 @@ Các mục dưới đây không phải hướng dẫn chuẩn mà là giới h�
 - Cấu hình production mẫu (`docker-compose.prod.yml`) chưa được chạy thử trên server thật; drill khôi phục mới thử trên bản dump của stack dev (29 bảng, 19 migration).
 - Alertmanager / kênh nhận cảnh báo chưa được cấu hình: cần nối vào hệ thống thông báo của bạn.
 - Thống kê học tập của giáo viên chưa đo trên dữ liệu lớn (truy vấn gom nhóm ở DB, không phân trang).
+- Tìm khóa học theo tên dùng chỉ mục trigram (`pg_trgm`, migration `AddCourseTitleSearchIndex`); nếu tài khoản DB không có quyền tạo extension thì migration vẫn chạy nhưng tìm kiếm không có chỉ mục (chậm hơn khi dữ liệu lớn).
+- Bài nộp và chứng chỉ chưa có trong bản xuất dữ liệu cá nhân (`GET /api/user/me/export`).
+- Hoàn tiền: bước trả tiền thật làm thủ công trên PayOS, hệ thống chỉ ghi lại; chưa có luồng tự động.
+- Các migration `AddAssignmentSubmissions`, `AddCertificates`, `AddRefundRequests` mới chỉ chạy được trên DB của test, chưa áp lên DB thật.
 
 **Khi đọc số đo**
 
