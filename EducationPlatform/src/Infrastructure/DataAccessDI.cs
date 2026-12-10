@@ -73,9 +73,12 @@ namespace Infrastructure
             services.AddScoped<IComplaintRepository, ComplaintRepository>();
             services.AddScoped<ICourseReviewRepository, CourseReviewRepository>();
             services.AddScoped<IEnrollmentRepository, EnrollmentRepository>();
+            services.AddScoped<IAssignmentSubmissionRepository, AssignmentSubmissionRepository>();
+            services.AddScoped<ICertificateRepository, CertificateRepository>();
             services.AddScoped<IGradeRepository, GradeRepository>();
             services.AddScoped<IOrderRepository, OrderRepository>();
             services.AddScoped<IDuplicatePaymentRepository, DuplicatePaymentRepository>();
+            services.AddScoped<IRefundRequestRepository, RefundRequestRepository>();
             services.AddScoped<ICouponRepository, CouponRepository>();
             services.AddScoped<IPolicyRepository, PolicyRepository>();
             services.AddScoped<ISubjectRepository, SubjectRepository>();
