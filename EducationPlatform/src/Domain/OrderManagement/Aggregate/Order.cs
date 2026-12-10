@@ -116,6 +116,15 @@ namespace Domain.OrderManagement.Aggregate
             AddDomainEvent(new OrderPaidEvent(OrderID, StudentID, CourseID, PaidAt.Value));
         }
 
+        /// <summary>The money went back to the student: the order stops counting as a sale.</summary>
+        public void Refund()
+        {
+            if (Status != OrderStatus.Paid)
+                throw new DomainException("Only a paid order can be refunded");
+
+            Status = OrderStatus.Refunded;
+        }
+
         public void Cancel()
         {
             if (Status != OrderStatus.Created)
