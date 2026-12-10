@@ -308,6 +308,9 @@ namespace Infrastructure.Migrations
                     b.Property<int>("MaxScore")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("SourceAssignmentID")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -316,6 +319,8 @@ namespace Infrastructure.Migrations
                     b.HasKey("AssignmentID");
 
                     b.HasIndex("LessonID");
+
+                    b.HasIndex("SourceAssignmentID");
 
                     b.ToTable("Assignments");
                 });
@@ -636,6 +641,68 @@ namespace Infrastructure.Migrations
                     b.ToTable("ViolatedPolicies");
                 });
 
+            modelBuilder.Entity("Domain.DiscussionManagement.Aggregate.LessonQuestion", b =>
+                {
+                    b.Property<Guid>("QuestionID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid>("CourseID")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("LessonKey")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("StudentID")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("QuestionID");
+
+                    b.HasIndex("StudentID");
+
+                    b.HasIndex("CourseID", "LessonKey", "CreatedAt");
+
+                    b.ToTable("LessonQuestions", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.DiscussionManagement.Aggregate.QuestionAnswer", b =>
+                {
+                    b.Property<Guid>("AnswerID")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AuthorID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("FromTeacher")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("QuestionID")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("AnswerID");
+
+                    b.HasIndex("AuthorID");
+
+                    b.HasIndex("QuestionID", "CreatedAt");
+
+                    b.ToTable("QuestionAnswers", (string)null);
+                });
+
             modelBuilder.Entity("Domain.EnrollmentManagement.Aggregate.AssignmentSubmission", b =>
                 {
                     b.Property<Guid>("SubmissionID")
@@ -758,6 +825,32 @@ namespace Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("Enrollments");
+                });
+
+            modelBuilder.Entity("Domain.EnrollmentManagement.Aggregate.WishlistItem", b =>
+                {
+                    b.Property<Guid>("WishlistItemID")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CourseID")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("StudentID")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("WishlistItemID");
+
+                    b.HasIndex("CourseID");
+
+                    b.HasIndex("StudentID", "AddedAt");
+
+                    b.HasIndex("StudentID", "CourseID")
+                        .IsUnique();
+
+                    b.ToTable("WishlistItems", (string)null);
                 });
 
             modelBuilder.Entity("Domain.EnrollmentManagement.Entity.ChapterProgress", b =>
@@ -1555,6 +1648,36 @@ namespace Infrastructure.Migrations
                     b.Navigation("Policy");
                 });
 
+            modelBuilder.Entity("Domain.DiscussionManagement.Aggregate.LessonQuestion", b =>
+                {
+                    b.HasOne("Domain.CourseManagement.Aggregate.Course", null)
+                        .WithMany()
+                        .HasForeignKey("CourseID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.IdentityManagement.Aggregate.User", null)
+                        .WithMany()
+                        .HasForeignKey("StudentID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Domain.DiscussionManagement.Aggregate.QuestionAnswer", b =>
+                {
+                    b.HasOne("Domain.IdentityManagement.Aggregate.User", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Domain.DiscussionManagement.Aggregate.LessonQuestion", null)
+                        .WithMany()
+                        .HasForeignKey("QuestionID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Domain.EnrollmentManagement.Aggregate.AssignmentSubmission", b =>
                 {
                     b.HasOne("Domain.CourseManagement.Entity.Assignment", null)
@@ -1612,6 +1735,21 @@ namespace Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Course");
+                });
+
+            modelBuilder.Entity("Domain.EnrollmentManagement.Aggregate.WishlistItem", b =>
+                {
+                    b.HasOne("Domain.CourseManagement.Aggregate.Course", null)
+                        .WithMany()
+                        .HasForeignKey("CourseID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.IdentityManagement.Aggregate.User", null)
+                        .WithMany()
+                        .HasForeignKey("StudentID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Domain.EnrollmentManagement.Entity.ChapterProgress", b =>

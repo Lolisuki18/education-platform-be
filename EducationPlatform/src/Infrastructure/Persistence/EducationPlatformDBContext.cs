@@ -68,6 +68,9 @@ namespace Infrastructure.Persistence
         public DbSet<QuizProgress> QuizProgresses => Set<QuizProgress>();
         public DbSet<AssignmentSubmission> AssignmentSubmissions => Set<AssignmentSubmission>();
         public DbSet<Certificate> Certificates => Set<Certificate>();
+        public DbSet<WishlistItem> WishlistItems => Set<WishlistItem>();
+        public DbSet<Domain.DiscussionManagement.Aggregate.LessonQuestion> LessonQuestions => Set<Domain.DiscussionManagement.Aggregate.LessonQuestion>();
+        public DbSet<Domain.DiscussionManagement.Aggregate.QuestionAnswer> QuestionAnswers => Set<Domain.DiscussionManagement.Aggregate.QuestionAnswer>();
 
 
         // ====================
