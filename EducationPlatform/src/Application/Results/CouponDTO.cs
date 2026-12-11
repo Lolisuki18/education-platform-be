@@ -23,5 +23,11 @@ namespace Application.Results
         public int CurrentUsage { get; set; }
         public bool IsActive { get; set; }
         public CouponType Type { get; set; }
+
+        /// <summary>1-100 when the coupon takes a percentage off (then DiscountAmount is 0).</summary>
+        public int? DiscountPercent { get; set; }
+
+        /// <summary>The only course the coupon works for; null = any.</summary>
+        public Guid? CourseID { get; set; }
     }
 }

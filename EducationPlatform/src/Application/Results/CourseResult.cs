@@ -219,6 +219,11 @@ namespace Application.Results
         public float Rating { get; set; }
 
         public DateTime CreatedAt { get; set; }
+
+        /// <summary>What the teacher answered, if they did.</summary>
+        public string? TeacherReply { get; set; }
+
+        public DateTime? TeacherRepliedAt { get; set; }
     }
 
 }
