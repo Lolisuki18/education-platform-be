@@ -23,6 +23,12 @@ namespace Domain.OrderManagement.Aggregate
         public bool IsActive { get; private set; }
         public CouponType Type { get; private set; }
         public int Version { get; private set; }
+
+        /// <summary>1-100: takes this percentage off the price instead of the fixed <see cref="DiscountAmount"/> (which is then 0).</summary>
+        public int? DiscountPercent { get; private set; }
+
+        /// <summary>Only valid for this course; null = any course.</summary>
+        public Guid? CourseID { get; private set; }
         #endregion
 
         protected Coupon() { }
@@ -77,7 +83,9 @@ namespace Domain.OrderManagement.Aggregate
             decimal discountAmount,
             DateTime startDate,
             DateTime expiredDate,
-            int maxUsage)
+            int maxUsage,
+            int? discountPercent = null,
+            Guid? courseId = null)
         {
             if (couponId == Guid.Empty)
                 throw new DomainException("Coupon ID cannot be empty");
@@ -88,8 +96,16 @@ namespace Domain.OrderManagement.Aggregate
             if (code.Trim().Length < 3 || code.Trim().Length > 50)
                 throw new DomainException("Coupon code length must be between 3 and 50 characters");
 
-            if (discountAmount <= 0)
+            if (discountPercent.HasValue)
+            {
+                if (discountPercent is < 1 or > 100)
+                    throw new DomainException("The discount percentage must be between 1 and 100");
+                discountAmount = 0;
+            }
+            else if (discountAmount <= 0)
                 throw new DomainException("Discount amount must be greater than zero");
+            if (courseId == Guid.Empty)
+                throw new DomainException("Course ID cannot be empty");
 
             if (maxUsage <= 0)
                 throw new DomainException("Maximum usage count must be greater than zero");
@@ -109,6 +125,8 @@ namespace Domain.OrderManagement.Aggregate
             IsUsed = false;
             CreatedAt = DateTime.UtcNow;
 
+            DiscountPercent = discountPercent;
+            CourseID = courseId;
             Type = CouponType.Marketing;
             StartDate = startDate;
             ExpiredDate = expiredDate;
@@ -124,9 +142,19 @@ namespace Domain.OrderManagement.Aggregate
             decimal discountAmount,
             DateTime startDate,
             DateTime expiredDate,
-            int maxUsage)
+            int maxUsage,
+            int? discountPercent = null)
         {
-            if (discountAmount <= 0)
+            if (DiscountPercent.HasValue)
+            {
+                // A percentage coupon keeps a percentage: send a new one to change it, the amount is ignored
+                var percent = discountPercent ?? DiscountPercent.Value;
+                if (percent is < 1 or > 100)
+                    throw new DomainException("The discount percentage must be between 1 and 100");
+                DiscountPercent = percent;
+                discountAmount = 0;
+            }
+            else if (discountAmount <= 0)
                 throw new DomainException("Discount amount must be greater than zero");
 
             if (maxUsage <= 0)
@@ -187,6 +215,15 @@ namespace Domain.OrderManagement.Aggregate
             IsUsed = CurrentUsage >= MaxUsage;
             UpdatedAt = DateTime.UtcNow;
             Version++;
+        }
+
+        /// <summary>What this coupon takes off a course that costs <paramref name="price"/> (never more than the price).</summary>
+        public decimal DiscountFor(decimal price)
+        {
+            var discount = DiscountPercent.HasValue
+                ? Math.Round(price * DiscountPercent.Value / 100m, 0, MidpointRounding.AwayFromZero)
+                : DiscountAmount;
+            return Math.Min(Math.Max(discount, 0), Math.Max(price, 0));
         }
 
         public bool CanBeApplied()

@@ -19,12 +19,21 @@ namespace Domain.DiscussionManagement.Aggregate
         public string Body { get; private set; }
         public DateTime CreatedAt { get; private set; }
 
+        /// <summary>Only the student who asked and the teacher can see a private question.</summary>
+        public bool IsPrivate { get; private set; }
+
+        /// <summary>Taken down (by the teacher or by the student); kept so the teacher can restore it. Null = visible.</summary>
+        public DateTime? HiddenAt { get; private set; }
+
+        /// <summary>The answer that solved it, chosen by the student or the teacher.</summary>
+        public Guid? BestAnswerID { get; private set; }
+
         // EF Core calls this constructor and then fills the properties
 #pragma warning disable CS8618
         protected LessonQuestion() { }
 #pragma warning restore CS8618
 
-        public LessonQuestion(Guid courseId, Guid lessonKey, Guid studentId, string body, DateTime? createdAt = null)
+        public LessonQuestion(Guid courseId, Guid lessonKey, Guid studentId, string body, DateTime? createdAt = null, bool isPrivate = false)
         {
             if (courseId == Guid.Empty || lessonKey == Guid.Empty || studentId == Guid.Empty)
                 throw new DomainException("A question needs its course, lesson and student");
@@ -35,11 +44,25 @@ namespace Domain.DiscussionManagement.Aggregate
             StudentID = studentId;
             Body = QuestionAnswer.ValidBody(body);
             CreatedAt = createdAt ?? DateTime.UtcNow;
+            IsPrivate = isPrivate;
         }
 
+        public bool IsHidden => HiddenAt != null;
+
+        public void Hide(DateTime now) => HiddenAt ??= now;
+
+        public void Restore() => HiddenAt = null;
+
+        /// <summary>Marks an answer as the one that solved the question; pass null to clear it.</summary>
+        public void SetBestAnswer(Guid? answerId) => BestAnswerID = answerId;
+
         /// <summary>A reply under this question, from the teacher or from the student who asked.</summary>
-        public QuestionAnswer Reply(Guid authorId, bool fromTeacher, string body, DateTime? at = null) =>
-            new(QuestionID, authorId, fromTeacher, body, at);
+        public QuestionAnswer Reply(Guid authorId, bool fromTeacher, string body, DateTime? at = null)
+        {
+            if (IsHidden)
+                throw new DomainException("This question was taken down");
+            return new(QuestionID, authorId, fromTeacher, body, at);
+        }
     }
 
     public class QuestionAnswer
