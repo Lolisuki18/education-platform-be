@@ -20,6 +20,7 @@ namespace Infrastructure.Persistence.Configurations
                   .IsUnique();
 
             entity.HasIndex(c => c.StudentID);
+            entity.HasIndex(c => c.CourseID);
 
             entity.Property(c => c.DiscountAmount)
                   .IsRequired()
@@ -64,6 +65,11 @@ namespace Infrastructure.Persistence.Configurations
             entity.Property(c => c.Version)
                   .IsRequired()
                   .IsConcurrencyToken();
+
+            entity.HasOne<Domain.CourseManagement.Aggregate.Course>()
+                  .WithMany()
+                  .HasForeignKey(c => c.CourseID)
+                  .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasOne<User>()
                   .WithMany()

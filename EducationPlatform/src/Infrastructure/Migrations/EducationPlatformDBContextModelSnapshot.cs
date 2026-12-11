@@ -391,6 +391,13 @@ namespace Infrastructure.Migrations
                     b.Property<Guid>("StudentID")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("TeacherRepliedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TeacherReply")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -646,6 +653,9 @@ namespace Infrastructure.Migrations
                     b.Property<Guid>("QuestionID")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("BestAnswerID")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Body")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -656,6 +666,12 @@ namespace Infrastructure.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("HiddenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsPrivate")
+                        .HasColumnType("boolean");
 
                     b.Property<Guid>("LessonKey")
                         .HasColumnType("uuid");
@@ -1116,6 +1132,9 @@ namespace Infrastructure.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<Guid?>("CourseID")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -1130,6 +1149,9 @@ namespace Infrastructure.Migrations
                     b.Property<decimal>("DiscountAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
+
+                    b.Property<int?>("DiscountPercent")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("ExpiredDate")
                         .HasColumnType("timestamp with time zone");
@@ -1168,6 +1190,8 @@ namespace Infrastructure.Migrations
 
                     b.HasIndex("Code")
                         .IsUnique();
+
+                    b.HasIndex("CourseID");
 
                     b.HasIndex("StudentID");
 
@@ -1857,6 +1881,11 @@ namespace Infrastructure.Migrations
 
             modelBuilder.Entity("Domain.OrderManagement.Aggregate.Coupon", b =>
                 {
+                    b.HasOne("Domain.CourseManagement.Aggregate.Course", null)
+                        .WithMany()
+                        .HasForeignKey("CourseID")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("Domain.IdentityManagement.Aggregate.User", null)
                         .WithMany()
                         .HasForeignKey("StudentID")

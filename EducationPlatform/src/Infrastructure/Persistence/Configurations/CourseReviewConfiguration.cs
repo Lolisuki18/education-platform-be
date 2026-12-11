@@ -18,6 +18,9 @@ namespace Infrastructure.Persistence.Configurations
             entity.Property(r => r.Comment)
                   .HasMaxLength(2000);
 
+            entity.Property(r => r.TeacherReply)
+                  .HasMaxLength(CourseReview.MaxReplyLength);
+
             entity.Property(r => r.CreatedAt)
                   .IsRequired();
 
