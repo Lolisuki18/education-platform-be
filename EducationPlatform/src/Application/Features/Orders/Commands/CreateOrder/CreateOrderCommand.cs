@@ -84,10 +84,11 @@ namespace Application.Features.Orders.Commands.CreateOrder
             // Calculate discount from coupons (one query, invalid ones are skipped)
             var requestedCouponIds = request.CouponIds ?? new List<Guid>();
             var validCoupons = (await orderRepository.GetCouponsByIds(requestedCouponIds, cancellationToken))
-                .Where(c => c.CanBeApplied() && (!c.StudentID.HasValue || c.StudentID.Value == studentId))
+                .Where(c => c.CanBeApplied() && (!c.StudentID.HasValue || c.StudentID.Value == studentId)
+                    && (!c.CourseID.HasValue || c.CourseID.Value == request.CourseID))
                 .ToList();
 
-            decimal totalDiscount = validCoupons.Sum(c => c.DiscountAmount);
+            decimal totalDiscount = validCoupons.Sum(c => c.DiscountFor(course.Price.Amount));
 
             // Apply discount
             decimal finalPrice = Math.Max(0, course.Price.Amount - totalDiscount);
