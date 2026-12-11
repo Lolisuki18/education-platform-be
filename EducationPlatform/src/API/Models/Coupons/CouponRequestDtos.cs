@@ -10,6 +10,12 @@ namespace API.Models.Coupons
         public DateTime StartDate { get; set; }
         public DateTime ExpiredDate { get; set; }
         public int MaxUsage { get; set; }
+
+        /// <summary>1-100: take a percentage off instead of DiscountAmount (which is then ignored).</summary>
+        public int? DiscountPercent { get; set; }
+
+        /// <summary>Only for this course; leave empty for any course.</summary>
+        public Guid? CourseID { get; set; }
     }
 
     public class UpdateCouponRequest
@@ -19,6 +25,9 @@ namespace API.Models.Coupons
         public DateTime StartDate { get; set; }
         public DateTime ExpiredDate { get; set; }
         public int MaxUsage { get; set; }
+
+        /// <summary>For a percentage coupon: the new percentage (omit to keep it).</summary>
+        public int? DiscountPercent { get; set; }
     }
 
     public class UpdateCouponStatusRequest

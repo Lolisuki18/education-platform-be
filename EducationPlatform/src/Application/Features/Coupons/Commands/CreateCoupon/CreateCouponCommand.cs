@@ -18,6 +18,8 @@ namespace Application.Features.Coupons.Commands.CreateCoupon
         public DateTime StartDate { get; set; }
         public DateTime ExpiredDate { get; set; }
         public int MaxUsage { get; set; }
+        public int? DiscountPercent { get; set; }
+        public Guid? CourseID { get; set; }
     }
 
     public class CreateCouponCommandHandler : IRequestHandler<CreateCouponCommand, Guid>
@@ -48,7 +50,9 @@ namespace Application.Features.Coupons.Commands.CreateCoupon
                 request.DiscountAmount,
                 request.StartDate,
                 request.ExpiredDate,
-                request.MaxUsage
+                request.MaxUsage,
+                request.DiscountPercent,
+                request.CourseID
             );
 
             repo.Add(coupon);
