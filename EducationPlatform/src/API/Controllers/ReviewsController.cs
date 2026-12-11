@@ -32,6 +32,23 @@ namespace API.Controllers
             return Ok(ApiResponse<CourseReviewDTO>.Success(result, "Review submitted successfully."));
         }
 
+        /// <summary>The teacher of the course answers a review in public (answering again replaces the earlier answer).</summary>
+        [Authorize(Roles = "Teacher")]
+        [HttpPut("{reviewId:guid}/reply")]
+        public async Task<ActionResult<ApiResponse>> ReplyToReview(Guid courseId, Guid reviewId, [FromBody] DiscussionsController.TextRequest request)
+        {
+            await mediator.Send(new ReplyToReviewCommand { CourseId = courseId, ReviewId = reviewId, Reply = request.Body }, HttpContext.RequestAborted);
+            return Ok(ApiResponse.Success("Reply saved."));
+        }
+
+        [Authorize(Roles = "Teacher")]
+        [HttpDelete("{reviewId:guid}/reply")]
+        public async Task<ActionResult<ApiResponse>> RemoveReply(Guid courseId, Guid reviewId)
+        {
+            await mediator.Send(new RemoveReviewReplyCommand { CourseId = courseId, ReviewId = reviewId }, HttpContext.RequestAborted);
+            return Ok(ApiResponse.Success("Reply removed."));
+        }
+
         [AllowAnonymous]
         [HttpGet]
         public async Task<ActionResult<ApiResponse<PagedResult<CourseReviewDTO>>>> GetCourseReviews(Guid courseId, [FromQuery] int pageIndex = 1, [FromQuery] int pageSize = 10)
