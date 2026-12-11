@@ -90,6 +90,31 @@ namespace IntegrationTests.FunctionalTests
         }
 
         [Fact]
+        public async Task TheCertificatePage_ShowsTheNames_WithAQrCode_AndNeverRunsWhatSomebodyTypedInANameOrTitle()
+        {
+            var enrollmentId = await CreateEnrollmentAsync(finished: true);
+            var student = await CreateAuthenticatedClientAsync("student@example.com", "Password123!");
+            using var issued = JsonDocument.Parse(await (await student.PostAsync($"/api/enrollments/{enrollmentId}/certificate", null)).Content.ReadAsStringAsync());
+            var code = issued.RootElement.GetProperty("data").GetProperty("code").GetString()!;
+            await ExecuteDbContextAsync(async db =>
+            {
+                await db.Database.ExecuteSqlRawAsync("UPDATE \"Courses\" SET \"Title\" = '<script>alert(1)</script> Trần Văn' WHERE \"CourseID\" = (SELECT \"CourseID\" FROM \"Enrollments\" WHERE \"EnrollmentID\" = {0})", enrollmentId);
+                return 0;
+            });
+
+            var page = await Factory.CreateClient().GetAsync($"/api/certificates/{code}/document");
+            page.StatusCode.Should().Be(HttpStatusCode.OK);
+            page.Content.Headers.ContentType!.MediaType.Should().Be("text/html");
+            page.Headers.GetValues("Content-Security-Policy").Single().Should().Contain("default-src 'none'");
+
+            var html = await page.Content.ReadAsStringAsync();
+            html.Should().Contain("Student User").And.Contain(code).And.Contain("<svg").And.Contain("&lt;script&gt;alert(1)&lt;/script&gt; Trần Văn");
+            html.Should().NotContain("<script>alert");
+
+            (await Factory.CreateClient().GetAsync("/api/certificates/EP-AAAA-AAAA-AAAA/document")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+
+        [Fact]
         public async Task ThereIsNoCertificate_UntilTheCourseIsFinished_AndOnlyForItsOwner()
         {
             var enrollmentId = await CreateEnrollmentAsync(finished: false);
