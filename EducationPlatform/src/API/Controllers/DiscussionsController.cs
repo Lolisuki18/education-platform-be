@@ -30,6 +30,7 @@ namespace API.Controllers
 
         /// <summary>A student of the course asks a question under a lesson of the version they are learning.</summary>
         [Authorize(Roles = "Student")]
+        [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(API.Extensions.RateLimitPolicies.Discussion)]
         [HttpPost("courses/{courseId:guid}/lessons/{lessonId:guid}/questions")]
         public async Task<ActionResult<ApiResponse<Guid>>> Ask(Guid courseId, Guid lessonId, [FromBody] TextRequest request)
         {
@@ -50,6 +51,7 @@ namespace API.Controllers
 
         /// <summary>The teacher answers; the student who asked may follow up. The other side is notified.</summary>
         [Authorize(Roles = "Student,Teacher")]
+        [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(API.Extensions.RateLimitPolicies.Discussion)]
         [HttpPost("questions/{questionId:guid}/answers")]
         public async Task<ActionResult<ApiResponse<Guid>>> Reply(Guid questionId, [FromBody] TextRequest request)
         {

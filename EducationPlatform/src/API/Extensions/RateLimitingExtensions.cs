@@ -17,6 +17,7 @@ namespace API.Extensions
         public const string Account = "account";
         public const string PasswordReset = "password-reset";
         public const string Lookup = "lookup";
+        public const string Discussion = "discussion";
     }
 
     public class RateLimitingOptions
@@ -79,6 +80,10 @@ namespace API.Extensions
                 // Public look-ups by a secret code (certificate check): enough for a person, too few to sweep codes
                 options.AddPolicy(RateLimitPolicies.Lookup, context =>
                     Partition(context, "lookup", 30, TimeSpan.FromMinutes(1)));
+
+                // Questions and replies notify somebody, so one person cannot flood a teacher
+                options.AddPolicy(RateLimitPolicies.Discussion, context =>
+                    Partition(context, "discussion", 10, TimeSpan.FromMinutes(1)));
 
                 // A video is uploaded as many chunks, so this is generous per user but still bounded
                 options.AddPolicy(RateLimitPolicies.Upload, context =>
