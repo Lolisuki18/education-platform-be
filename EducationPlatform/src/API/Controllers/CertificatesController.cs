@@ -39,6 +39,23 @@ namespace API.Controllers
             return Ok(ApiResponse<CertificateDTO>.Success(result));
         }
 
+        /// <summary>
+        /// The certificate as a page to print or save as PDF (public, like the check: the code is the secret). A QR code on it
+        /// points back to the check, so whoever gets the paper can verify it.
+        /// </summary>
+        [AllowAnonymous]
+        [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(API.Extensions.RateLimitPolicies.Lookup)]
+        [HttpGet("certificates/{code}/document")]
+        public async Task<IActionResult> Document(string code)
+        {
+            var certificate = await mediator.Send(new VerifyCertificateQuery { Code = code }, HttpContext.RequestAborted);
+            var verifyUrl = $"{Request.Scheme}://{Request.Host}/api/certificates/{Uri.EscapeDataString(certificate.Code)}";
+
+            // Nothing on the page needs a script or an outside resource: say so, in case a name ever slipped through
+            Response.Headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; img-src data:";
+            return Content(API.Helpers.CertificateDocument.Render(certificate, verifyUrl), "text/html; charset=utf-8");
+        }
+
         /// <summary>Checks a certificate code (public): who finished which course, and when.</summary>
         [AllowAnonymous]
         [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(API.Extensions.RateLimitPolicies.Lookup)]

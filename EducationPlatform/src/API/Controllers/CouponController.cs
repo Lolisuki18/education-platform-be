@@ -83,7 +83,9 @@ namespace API.Controllers
                 DiscountAmount = request.DiscountAmount,
                 StartDate = request.StartDate,
                 ExpiredDate = request.ExpiredDate,
-                MaxUsage = request.MaxUsage
+                MaxUsage = request.MaxUsage,
+                DiscountPercent = request.DiscountPercent,
+                CourseID = request.CourseID
             };
             var id = await mediator.Send(command);
             return StatusCode(201, ApiResponse<Guid>.Success(id, "Coupon created successfully", 201));
@@ -100,7 +102,8 @@ namespace API.Controllers
                 DiscountAmount = request.DiscountAmount,
                 StartDate = request.StartDate,
                 ExpiredDate = request.ExpiredDate,
-                MaxUsage = request.MaxUsage
+                MaxUsage = request.MaxUsage,
+                DiscountPercent = request.DiscountPercent
             };
             await mediator.Send(command);
             return Ok(ApiResponse.Success("Coupon updated successfully"));

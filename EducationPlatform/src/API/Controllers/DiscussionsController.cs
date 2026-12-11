@@ -28,13 +28,25 @@ namespace API.Controllers
             public string Body { get; set; } = string.Empty;
         }
 
+        public class AskRequest : TextRequest
+        {
+            /// <summary>true: only the teacher and the asker see the question.</summary>
+            public bool IsPrivate { get; set; }
+        }
+
+        public class BestAnswerRequest
+        {
+            /// <summary>The answer that solved the question; null clears the choice.</summary>
+            public Guid? AnswerID { get; set; }
+        }
+
         /// <summary>A student of the course asks a question under a lesson of the version they are learning.</summary>
         [Authorize(Roles = "Student")]
         [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(API.Extensions.RateLimitPolicies.Discussion)]
         [HttpPost("courses/{courseId:guid}/lessons/{lessonId:guid}/questions")]
-        public async Task<ActionResult<ApiResponse<Guid>>> Ask(Guid courseId, Guid lessonId, [FromBody] TextRequest request)
+        public async Task<ActionResult<ApiResponse<Guid>>> Ask(Guid courseId, Guid lessonId, [FromBody] AskRequest request)
         {
-            var id = await mediator.Send(new AskQuestionCommand { CourseID = courseId, LessonID = lessonId, Body = request.Body }, HttpContext.RequestAborted);
+            var id = await mediator.Send(new AskQuestionCommand { CourseID = courseId, LessonID = lessonId, Body = request.Body, IsPrivate = request.IsPrivate }, HttpContext.RequestAborted);
             return Ok(ApiResponse<Guid>.Success(id));
         }
 
@@ -57,6 +69,32 @@ namespace API.Controllers
         {
             var id = await mediator.Send(new ReplyToQuestionCommand { QuestionID = questionId, Body = request.Body }, HttpContext.RequestAborted);
             return Ok(ApiResponse<Guid>.Success(id));
+        }
+
+        /// <summary>The teacher or the student who asked takes the question down (it stays for the teacher, who can put it back).</summary>
+        [Authorize(Roles = "Student,Teacher")]
+        [HttpPost("questions/{questionId:guid}/hide")]
+        public async Task<ActionResult<ApiResponse>> Hide(Guid questionId)
+        {
+            await mediator.Send(new ModerateQuestionCommand { QuestionID = questionId, Action = QuestionModeration.Hide }, HttpContext.RequestAborted);
+            return Ok(ApiResponse.Success("The question was taken down."));
+        }
+
+        [Authorize(Roles = "Teacher")]
+        [HttpPost("questions/{questionId:guid}/restore")]
+        public async Task<ActionResult<ApiResponse>> Restore(Guid questionId)
+        {
+            await mediator.Send(new ModerateQuestionCommand { QuestionID = questionId, Action = QuestionModeration.Restore }, HttpContext.RequestAborted);
+            return Ok(ApiResponse.Success("The question is back."));
+        }
+
+        /// <summary>The teacher or the student who asked marks the answer that solved it (null clears it).</summary>
+        [Authorize(Roles = "Student,Teacher")]
+        [HttpPut("questions/{questionId:guid}/best-answer")]
+        public async Task<ActionResult<ApiResponse>> BestAnswer(Guid questionId, [FromBody] BestAnswerRequest request)
+        {
+            await mediator.Send(new SetBestAnswerCommand { QuestionID = questionId, AnswerID = request.AnswerID }, HttpContext.RequestAborted);
+            return Ok(ApiResponse.Success("Saved."));
         }
     }
 }
