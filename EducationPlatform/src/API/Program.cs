@@ -99,8 +99,10 @@ builder.Services.AddOptions<Application.Options.NotificationOptions>()
 builder.Services.AddScoped<Domain.Common.Interfaces.INotificationService, API.Services.HubNotificationService>();
 
 // "ready" checks decide whether the instance can serve traffic; liveness (/healthz) deliberately checks nothing
-builder.Services.AddHealthChecks()
+var healthChecks = builder.Services.AddHealthChecks()
     .AddDbContextCheck<EducationPlatformDBContext>("database", tags: new[] { "ready" });
+if (!string.IsNullOrWhiteSpace(builder.Configuration["Redis:ConnectionString"]))
+    healthChecks.AddCheck<API.Helpers.RedisHealthCheck>("redis", tags: new[] { "ready" });
 
 // 5. JWT Authentication, API versioning & Swagger, SignalR, telemetry
 builder.Services.AddJwtAuthentication(builder.Configuration);

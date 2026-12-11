@@ -23,7 +23,7 @@ Repository backend của **Education Platform**, nền tảng quản lý giáo d
 - **Thanh toán:** tích hợp **PayOS**: webhook/redirect có xác thực chữ ký, xử lý idempotent, tự huỷ đơn hết hạn và hoàn lại coupon, đơn 0đ ghi danh ngay không qua PayOS; học viên xin hoàn tiền, admin duyệt (xem [Hoàn tiền](#-hoàn-tiền-cho-học-viên)).
 - **Bảo mật:** xác thực và phân quyền bằng **JWT**.
 - **Thông báo:** lưu DB, đẩy realtime qua **SignalR** (`/courseHub`) và gửi kèm email (Gmail SMTP, đi qua hàng đợi `OutboxEmails` có retry), dùng cho duyệt khóa học, khóa mới chờ duyệt, khiếu nại.
-- **Observability:** logging có cấu trúc (**Serilog**), correlation ID theo request, health check tách liveness (`/healthz`) và readiness (`/readiness`, kiểm tra DB), trace/metric qua **OpenTelemetry (OTLP)** khi cấu hình.
+- **Observability:** logging có cấu trúc (**Serilog**), correlation ID theo request, health check tách liveness (`/healthz`) và readiness (`/readiness`, kiểm tra DB và Redis nếu có cấu hình; Redis lỗi chỉ báo Degraded, không đưa instance ra khỏi vòng quay), trace/metric qua **OpenTelemetry (OTLP)** khi cấu hình.
 
 ## 🏗️ Kiến Trúc Hệ Thống
 
@@ -118,7 +118,7 @@ Swagger UI: `https://localhost:7025/swagger` (hoặc cổng cấu hình tương 
 Health check (dùng cho container orchestration):
 
 - `GET /healthz` — liveness: tiến trình còn sống (không kiểm tra dependency, nên DB chập chờn không làm container bị restart).
-- `GET /readiness` — readiness: kết nối được tới database, an toàn để nhận traffic.
+- `GET /readiness` — readiness: kết nối được tới database, an toàn để nhận traffic. Khi có `Redis:ConnectionString`, kiểm tra thêm Redis, nhưng Redis mất chỉ báo Degraded (vẫn 200) vì API vẫn chạy được, chỉ mất trạng thái dùng chung (khóa đăng nhập, rate limit phân tán).
 
 ## 🧩 Tính Năng Chi Tiết
 
@@ -223,13 +223,24 @@ Khi học viên chuyển sang bản mới của khóa, bài nộp đi theo sang 
 - `GET /api/courses/{courseId}/lessons/{lessonId}/questions?pageIndex=&pageSize=` (mới nhất trước, kèm các câu trả lời) cho giáo viên và học viên của khóa; người khác nhận 403.
 - Cuộc hỏi đáp gắn với **bài học gốc** (`SourceLessonID`) nên học viên ở các phiên bản khác nhau thấy chung một cuộc trò chuyện và không mất khi giáo viên phát hành bản mới. Câu hỏi và trả lời của một người bị xóa khi tài khoản bị xóa, và có trong bản xuất dữ liệu.
 
+**Kiểm duyệt và riêng tư.** `POST /api/courses/.../questions` nhận thêm `isPrivate` (chỉ giáo viên và người hỏi thấy). Giáo viên hoặc chính người hỏi gỡ câu hỏi bằng `POST /api/questions/{id}/hide` (không xóa hẳn; giáo viên vẫn thấy, gắn `isHidden`, và khôi phục bằng `POST /api/questions/{id}/restore`; câu hỏi đã gỡ không nhận trả lời mới). `PUT /api/questions/{id}/best-answer` `{ "answerID" }` (giáo viên hoặc người hỏi; `null` để bỏ chọn) đánh dấu câu trả lời giải quyết được vấn đề, hiện ở `bestAnswerID`. Gửi câu hỏi/trả lời giới hạn 10 lần/phút.
+
+### 📣 Thông báo của giáo viên & trả lời đánh giá
+
+- `POST /api/courses/{courseId}/announcements` `{ "title", "message" }` (giáo viên của khóa): thông báo cho mọi học viên của khóa (trong ứng dụng, và qua email khi `Notifications:EmailEnabled`). Cùng một tiêu đề không gửi lại trong 10 phút (409). Mọi thông báo của hệ thống (chấm bài, hoàn tiền, hỏi đáp...) cũng được gửi email theo cấu hình đó.
+- `PUT /api/courses/{courseId}/reviews/{reviewId}/reply` `{ "body" }` và `DELETE` cùng đường dẫn: giáo viên của khóa trả lời công khai một đánh giá (mỗi đánh giá một câu trả lời, gửi lại thì thay thế). Hiện ở `teacherReply`, `teacherRepliedAt` của danh sách đánh giá; học viên được thông báo.
+
+### 🎟️ Mã giảm giá
+
+Admin tạo mã (`POST /api/admin/coupons`) giảm theo số tiền cố định (`discountAmount`) hoặc theo phần trăm (`discountPercent` 1–100, khi đó `discountAmount` bị bỏ qua), có thể giới hạn cho một khóa (`courseID`; để trống là mọi khóa). Mã không đúng khóa bị bỏ qua khi tạo đơn và không bị tính lượt dùng. Phần trăm tính trên giá gốc của khóa; tổng giảm không vượt quá giá. Chưa có: giáo viên tự tạo mã cho khóa của mình (cần quy tắc ai chịu phần giảm trong hoa hồng), và giới hạn mỗi học viên một lần.
+
 ### ❤️ Danh sách yêu thích & gợi ý khóa học
 
 `GET /api/wishlist`, `PUT /api/wishlist/{courseId}` (lưu một khóa đang bán, lưu lại không đổi gì), `DELETE /api/wishlist/{courseId}`. `GET /api/courses/recommended?limit=` gợi ý khóa cùng môn và cùng khối với các khóa học viên đã học hoặc đã lưu (khớp môn ưu tiên hơn khớp khối), trong cùng mức khớp thì khóa nhiều học viên hơn đứng trước; bỏ khóa đã sở hữu; chưa có lịch sử thì trả các khóa phổ biến nhất.
 
 ### 🎓 Chứng chỉ hoàn thành
 
-`POST /api/enrollments/{id}/certificate` cấp chứng chỉ khi học viên hoàn thành khóa **và đã nộp bài cho mọi bài tập** của phiên bản mình học (chưa cần được chấm); 400 nếu chưa đủ; gọi lại trả đúng chứng chỉ đã cấp, kể cả khi khóa được thêm bài sau đó). `GET` cùng đường dẫn đọc lại. Ai cũng kiểm tra được một mã dạng `EP-7K3Q-XM29-HD4B` (60 bit ngẫu nhiên, không đoán được) qua `GET /api/certificates/{code}` (không cần đăng nhập): trả tên học viên, khóa học, giáo viên và ngày cấp, không trả gì thêm. Chưa có bản PDF; hiện chỉ có dữ liệu để frontend tự dựng.
+`POST /api/enrollments/{id}/certificate` cấp chứng chỉ khi học viên hoàn thành khóa **và đã nộp bài cho mọi bài tập** của phiên bản mình học (chưa cần được chấm); 400 nếu chưa đủ; gọi lại trả đúng chứng chỉ đã cấp, kể cả khi khóa được thêm bài sau đó). `GET` cùng đường dẫn đọc lại. Ai cũng kiểm tra được một mã dạng `EP-7K3Q-XM29-HD4B` (60 bit ngẫu nhiên, không đoán được) qua `GET /api/certificates/{code}` (không cần đăng nhập): trả tên học viên, khóa học, giáo viên và ngày cấp, không trả gì thêm. `GET /api/certificates/{code}/document` (công khai, cùng rate limit) trả trang HTML khổ A4 ngang có mã QR trỏ về trang kiểm tra; người dùng chọn "In → Lưu thành PDF" của trình duyệt để có PDF (giữ nguyên tiếng Việt, server không cần font hay thư viện native; image chiseled không có fontconfig nên không dùng QuestPDF/Skia). Mọi chuỗi do người dùng nhập đều được HTML-encode và trang có CSP chặn script. Chưa có PDF dựng ở server.
 
 ### 💰 Hoàn tiền cho học viên
 
@@ -449,7 +460,7 @@ Các mục dưới đây không phải hướng dẫn chuẩn mà là giới h�
 - Hỏi đáp: gửi câu hỏi/trả lời giới hạn 10 lần/phút mỗi người (policy `discussion`). Khi một yêu cầu hoàn tiền đang chờ duyệt, khóa đó không cấp được chứng chỉ; duyệt hoàn tiền chỉ xóa khóa khỏi tài khoản nếu học viên không còn đơn đã thanh toán nào khác cho khóa đó.
 - Doanh thu, thống kê tổng hợp và thống kê giáo viên đều loại các đơn `Refunded`; thống kê giáo viên có thêm `refundedOrders`, `refundedAmount`.
 - Hoàn tiền: bước trả tiền thật làm thủ công trên PayOS, hệ thống chỉ ghi lại; chưa có luồng tự động.
-- Các migration `AddAssignmentSubmissions`, `AddCertificates`, `AddRefundRequests`, `AddAssignmentLineage`, `AddLessonDiscussions`, `AddWishlist` mới chỉ chạy được trên DB của test, chưa áp lên DB thật.
+- Các migration `AddAssignmentSubmissions`, `AddCertificates`, `AddRefundRequests`, `AddAssignmentLineage`, `AddLessonDiscussions`, `AddWishlist`, `AddReviewReply`, `AddCouponScopeAndQuestionModeration` mới chỉ chạy được trên DB của test, chưa áp lên DB thật.
 - Chưa làm: chứng chỉ dạng PDF, giỏ hàng nhiều khóa, đăng nhập Google/2FA, chia doanh thu và rút tiền cho giáo viên, quét file mồ côi trên Cloudinary; chưa đo hiệu năng các truy vấn thống kê/bài nộp trên dữ liệu lớn.
 
 **Khi đọc số đo**
