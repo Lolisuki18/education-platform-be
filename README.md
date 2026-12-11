@@ -446,6 +446,7 @@ Các mục dưới đây không phải hướng dẫn chuẩn mà là giới h�
 - Tìm khóa học theo tên dùng chỉ mục trigram (`pg_trgm`, migration `AddCourseTitleSearchIndex`); nếu tài khoản DB không có quyền tạo extension thì migration vẫn chạy nhưng tìm kiếm không có chỉ mục (chậm hơn khi dữ liệu lớn).
 - Bài tập bị xóa khỏi bản mới của khóa: bài đã nộp cho nó sẽ mất khi bản cũ bị dọn (không còn học viên nào dùng). Bản sao bài tập từ trước khi có `SourceAssignmentID` được gán nguồn theo tên bài trong migration `AddAssignmentLineage`, nên bài đã đổi tên có thể không nối được.
 - Giới hạn tần suất cho các endpoint công khai tra mã (kiểm tra chứng chỉ): 30 lần/phút mỗi client (policy `lookup`).
+- Hỏi đáp: gửi câu hỏi/trả lời giới hạn 10 lần/phút mỗi người (policy `discussion`). Khi một yêu cầu hoàn tiền đang chờ duyệt, khóa đó không cấp được chứng chỉ; duyệt hoàn tiền chỉ xóa khóa khỏi tài khoản nếu học viên không còn đơn đã thanh toán nào khác cho khóa đó.
 - Doanh thu, thống kê tổng hợp và thống kê giáo viên đều loại các đơn `Refunded`; thống kê giáo viên có thêm `refundedOrders`, `refundedAmount`.
 - Hoàn tiền: bước trả tiền thật làm thủ công trên PayOS, hệ thống chỉ ghi lại; chưa có luồng tự động.
 - Các migration `AddAssignmentSubmissions`, `AddCertificates`, `AddRefundRequests`, `AddAssignmentLineage`, `AddLessonDiscussions`, `AddWishlist` mới chỉ chạy được trên DB của test, chưa áp lên DB thật.
