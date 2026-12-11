@@ -282,7 +282,10 @@ namespace Application.Features.Refunds
                     .Where(e => e.StudentID == refund.StudentID && e.CourseID == refund.CourseID)
                     .Select(e => (Guid?)e.EnrollmentID)
                     .FirstOrDefaultAsync(ct);
-                if (enrollmentId.HasValue)
+                // Another paid order for the same course (bought again) still entitles the student to it
+                var paidElsewhere = await _db.Orders.AsNoTracking().AnyAsync(o => o.OrderID != refund.OrderID
+                    && o.StudentID == refund.StudentID && o.CourseID == refund.CourseID && o.Status == OrderStatus.Paid, ct);
+                if (enrollmentId.HasValue && !paidElsewhere)
                     _unitOfWork.GetRepository<IEnrollmentRepository>().Delete(enrollmentId.Value);
             }
 

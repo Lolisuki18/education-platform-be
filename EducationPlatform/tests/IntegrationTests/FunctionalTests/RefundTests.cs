@@ -109,6 +109,49 @@ namespace IntegrationTests.FunctionalTests
         }
 
         [Fact]
+        public async Task ARefundWaitingForADecision_BlocksTheCertificate()
+        {
+            var s = await CreatePaidOrderAsync(doneLessons: 2);
+            var student = await CreateAuthenticatedClientAsync("student@example.com", "Password123!");
+            await ExecuteDbContextAsync(async db =>
+            {
+                var studentId = await db.Set<User>().Where(u => u.Email == "student@example.com").Select(u => u.UserID).SingleAsync();
+                db.Set<RefundRequest>().Add(new RefundRequest(s.OrderId, studentId, s.CourseId, 10000m, "pending", DateTime.UtcNow));
+                await db.SaveChangesAsync();
+                return 0;
+            });
+
+            var issued = await student.PostAsync($"/api/enrollments/{s.EnrollmentId}/certificate", null);
+            issued.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await issued.Content.ReadAsStringAsync()).Should().Contain("refund");
+        }
+
+        [Fact]
+        public async Task RefundingOneOrder_KeepsTheCourse_WhenTheStudentPaidForItAgain()
+        {
+            var s = await CreatePaidOrderAsync(doneLessons: 0);
+            await ExecuteDbContextAsync(async db =>
+            {
+                var studentId = await db.Set<User>().Where(u => u.Email == "student@example.com").Select(u => u.UserID).SingleAsync();
+                var second = new Order(Guid.NewGuid(), Commission.Create(Order.PLATFORM_COMMISSION_RATE, 10000m), studentId, s.CourseId, null);
+                second.StudentPaid(DateTime.UtcNow);
+                second.ClearDomainEvents();
+                db.Set<Order>().Add(second);
+                await db.SaveChangesAsync();
+                return 0;
+            });
+            var student = await CreateAuthenticatedClientAsync("student@example.com", "Password123!");
+            var admin = await CreateAuthenticatedClientAsync("admin@example.com", "Password123!");
+
+            (await student.PostAsJsonAsync($"/api/orders/{s.OrderId}/refund-request", new { Reason = "bought twice" })).StatusCode.Should().Be(HttpStatusCode.OK);
+            var id = await ExecuteDbContextAsync(db => db.Set<RefundRequest>().Where(r => r.OrderID == s.OrderId).Select(r => r.RefundRequestID).SingleAsync());
+            (await admin.PostAsJsonAsync($"/api/v2/admin/refunds/{id}/approve", new { Note = "TRANSFER-9" })).StatusCode.Should().Be(HttpStatusCode.OK);
+
+            (await ExecuteDbContextAsync(db => db.Set<Order>().Where(o => o.OrderID == s.OrderId).Select(o => o.Status).SingleAsync())).Should().Be(OrderStatus.Refunded);
+            (await ExecuteDbContextAsync(db => db.Set<Enrollment>().AnyAsync(e => e.EnrollmentID == s.EnrollmentId))).Should().BeTrue();
+        }
+
+        [Fact]
         public async Task ARefusedRequest_LeavesTheCourseWithTheStudent()
         {
             var s = await CreatePaidOrderAsync(doneLessons: 0);

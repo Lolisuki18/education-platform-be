@@ -71,6 +71,11 @@ namespace Application.Features.Certificates
                 if (!enrollment.Completed)
                     throw new BadRequestException("Finish the whole course to get the certificate.");
 
+                // A refund that waits for the administrator freezes the course: finishing it now must not outrun the decision
+                if (await _db.RefundRequests.AsNoTracking().AnyAsync(r => r.StudentID == enrollment.StudentID && r.CourseID == enrollment.CourseID
+                        && r.Status == Domain.OrderManagement.Enum.RefundStatus.Pending, ct))
+                    throw new BadRequestException("A refund request for this course is waiting for a decision; the certificate cannot be issued meanwhile.");
+
                 // Every assignment of the version the student learns from must have been answered (marked or not)
                 var unanswered = await _db.Assignments.AsNoTracking()
                     .CountAsync(a => _db.Chapters.Any(c => c.CourseVersionID == enrollment.CourseVersionID && c.Lessons.Any(l => l.LessonID == a.LessonID))
