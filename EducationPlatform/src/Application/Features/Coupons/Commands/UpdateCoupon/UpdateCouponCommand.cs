@@ -18,6 +18,7 @@ namespace Application.Features.Coupons.Commands.UpdateCoupon
         public DateTime StartDate { get; set; }
         public DateTime ExpiredDate { get; set; }
         public int MaxUsage { get; set; }
+        public int? DiscountPercent { get; set; }
     }
 
     public class UpdateCouponCommandHandler : IRequestHandler<UpdateCouponCommand, Unit>
@@ -50,7 +51,8 @@ namespace Application.Features.Coupons.Commands.UpdateCoupon
                     request.DiscountAmount,
                     request.StartDate,
                     request.ExpiredDate,
-                    request.MaxUsage
+                    request.MaxUsage,
+                    request.DiscountPercent
                 );
             }
             catch (Domain.Exceptions.DomainException ex)

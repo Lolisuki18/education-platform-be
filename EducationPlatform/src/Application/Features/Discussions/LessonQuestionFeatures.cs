@@ -27,6 +27,11 @@ namespace Application.Features.Discussions
         public string StudentName { get; set; } = string.Empty;
         public string Body { get; set; } = string.Empty;
         public DateTime CreatedAt { get; set; }
+        public bool IsPrivate { get; set; }
+
+        /// <summary>Only the teacher gets taken-down questions in the list, flagged with this.</summary>
+        public bool IsHidden { get; set; }
+        public Guid? BestAnswerID { get; set; }
         public List<AnswerDTO> Answers { get; set; } = new();
     }
 
@@ -72,6 +77,9 @@ namespace Application.Features.Discussions
         public Guid CourseID { get; set; }
         public Guid LessonID { get; set; }
         public string Body { get; set; } = string.Empty;
+
+        /// <summary>true: only the teacher and you can see it.</summary>
+        public bool IsPrivate { get; set; }
     }
 
     public class AskQuestionCommandValidator : AbstractValidator<AskQuestionCommand>
@@ -112,7 +120,7 @@ namespace Application.Features.Discussions
             LessonQuestion question;
             try
             {
-                question = new LessonQuestion(request.CourseID, access.LessonKey, userId, request.Body);
+                question = new LessonQuestion(request.CourseID, access.LessonKey, userId, request.Body, isPrivate: request.IsPrivate);
             }
             catch (DomainException ex)
             {
@@ -161,7 +169,11 @@ namespace Application.Features.Discussions
             var pageIndex = Application.Common.Paging.NormalizePageIndex(request.PageIndex);
             var pageSize = Application.Common.Paging.NormalizePageSize(request.PageSize);
 
+            var me = _currentUser.Id.Value;
             var query = _db.LessonQuestions.AsNoTracking().Where(q => q.CourseID == request.CourseID && q.LessonKey == access.LessonKey);
+            // The teacher sees everything (taken-down questions flagged); a student sees the visible public ones and their own
+            if (!access.IsTeacher)
+                query = query.Where(q => q.StudentID == me ? q.HiddenAt == null : (q.HiddenAt == null && !q.IsPrivate));
             var total = await query.CountAsync(ct);
 
             var questions = await query.OrderByDescending(q => q.CreatedAt).ThenBy(q => q.QuestionID)
@@ -172,7 +184,10 @@ namespace Application.Features.Discussions
                     StudentID = q.StudentID,
                     StudentName = _db.Users.Where(u => u.UserID == q.StudentID).Select(u => u.Name).FirstOrDefault() ?? string.Empty,
                     Body = q.Body,
-                    CreatedAt = q.CreatedAt
+                    CreatedAt = q.CreatedAt,
+                    IsPrivate = q.IsPrivate,
+                    IsHidden = q.HiddenAt != null,
+                    BestAnswerID = q.BestAnswerID
                 })
                 .ToListAsync(ct);
 
