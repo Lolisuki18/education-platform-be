@@ -14,6 +14,9 @@ namespace Application.Features.Enrollments.Commands
 
             RuleFor(x => x.LessonID)
                 .NotEmpty().WithMessage("LessonID is required.");
+
+            RuleFor(x => x.PositionSeconds)
+                .InclusiveBetween(0, 86_400).WithMessage("PositionSeconds must be between 0 and 86400.");
         }
     }
 }

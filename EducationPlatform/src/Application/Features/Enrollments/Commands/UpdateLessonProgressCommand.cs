@@ -12,6 +12,9 @@ namespace Application.Features.Enrollments.Commands
         public Guid ChapterID { get; set; }
         public Guid LessonID { get; set; }
         public bool IsCompleted { get; set; }
+
+        /// <summary>Where the video is now, in seconds. Leave it out to keep the saved position.</summary>
+        public int? PositionSeconds { get; set; }
     }
 
     public class UpdateLessonProgressCommandHandler : IRequestHandler<UpdateLessonProgressCommand, Unit>
@@ -39,7 +42,7 @@ namespace Application.Features.Enrollments.Commands
 
             await _unitOfWork
                 .GetRepository<IEnrollmentRepository>()
-                .UpsertLessonProgress(request.EnrollmentID, request.ChapterID, request.LessonID, request.IsCompleted, cancellationToken);
+                .UpsertLessonProgress(request.EnrollmentID, request.ChapterID, request.LessonID, request.IsCompleted, request.PositionSeconds, cancellationToken);
 
             await _unitOfWork.CommitAsync(_currentUser.Id.Value.ToString());
 

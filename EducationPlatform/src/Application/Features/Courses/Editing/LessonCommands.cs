@@ -23,6 +23,9 @@ namespace Application.Features.Courses.Editing
         public string Objectives { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
         public string VideoUrl { get; set; } = string.Empty;
+
+        /// <summary>Free to watch before buying.</summary>
+        public bool IsPreview { get; set; }
     }
 
     public class AddLessonCommandHandler : CourseEditHandler<AddLessonCommand, Guid>
@@ -40,7 +43,7 @@ namespace Application.Features.Courses.Editing
             VideoOwnership.EnsureOwnAsync(_unitOfWork.GetRepository<ICourseRepository>(), c.VideoUrl, _currentUser.Id!.Value, ct);
 
         protected override Guid Apply(Course course, AddLessonCommand c) =>
-            course.AppendLesson(c.ChapterID, c.Title, c.Objectives, c.Description, c.VideoUrl).LessonID;
+            course.AppendLesson(c.ChapterID, c.Title, c.Objectives, c.Description, c.VideoUrl, c.IsPreview).LessonID;
     }
 
     public class UpdateLessonCommand : IRequest<Unit>, ICourseEdit
@@ -57,6 +60,9 @@ namespace Application.Features.Courses.Editing
         public string Objectives { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
         public string VideoUrl { get; set; } = string.Empty;
+
+        /// <summary>Free to watch before buying; leave it out to keep it as it is.</summary>
+        public bool? IsPreview { get; set; }
     }
 
     public class UpdateLessonCommandHandler : CourseEditHandler<UpdateLessonCommand, Unit>
@@ -78,7 +84,7 @@ namespace Application.Features.Courses.Editing
 
         protected override Unit Apply(Course course, UpdateLessonCommand c)
         {
-            course.ChangeLesson(c.LessonID, c.Title, c.Objectives, c.Description, c.VideoUrl);
+            course.ChangeLesson(c.LessonID, c.Title, c.Objectives, c.Description, c.VideoUrl, c.IsPreview);
             return Unit.Value;
         }
     }

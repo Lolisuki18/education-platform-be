@@ -30,11 +30,12 @@ namespace Application.Features.Coupons.Queries.GetAvailableCoupons
         {
             var repo = _unitOfWork.GetRepository<ICouponRepository>();
 
-            // Fetch marketing active coupons
-            var (coupons, _) = await repo.GetPagedAsync(1, 1000, null, true, CouponType.Marketing, cancellationToken);
+            // Active coupons anybody may use: the platform's and the teachers'
+            var (marketing, _) = await repo.GetPagedAsync(1, 1000, null, true, CouponType.Marketing, cancellationToken);
+            var (teacher, _) = await repo.GetPagedAsync(1, 1000, null, true, CouponType.Teacher, cancellationToken);
 
             // Filter by domain rules
-            var availableCoupons = coupons.Where(c => c.CanBeApplied()).ToList();
+            var availableCoupons = marketing.Concat(teacher).Where(c => c.CanBeApplied()).ToList();
 
             return _mapper.Map<IEnumerable<CouponDTO>>(availableCoupons);
         }
