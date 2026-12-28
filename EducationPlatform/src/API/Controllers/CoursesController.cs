@@ -178,6 +178,15 @@ namespace API.Controllers
         }
 
         [OutputCache(PolicyName = OutputCachePolicies.PublicListing)]
+        /// <summary>The lessons anybody may watch before buying, with expiring video links.</summary>
+        [AllowAnonymous]
+        [HttpGet("{id:guid}/preview")]
+        public async Task<ActionResult<ApiResponse<List<Application.Features.Courses.Queries.GetPreviewLessons.PreviewLessonDTO>>>> Preview(Guid id)
+        {
+            var result = await mediator.Send(new Application.Features.Courses.Queries.GetPreviewLessons.GetPreviewLessonsQuery { CourseID = id }, HttpContext.RequestAborted);
+            return Ok(ApiResponse<List<Application.Features.Courses.Queries.GetPreviewLessons.PreviewLessonDTO>>.Success(result));
+        }
+
         [AllowAnonymous]
         [HttpGet("default-lessons")]
         public async Task<ActionResult<ApiResponse<IEnumerable<object>>>> GetDefaultLessons([FromQuery] Guid subjectId, [FromQuery] Guid gradeId)

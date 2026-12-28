@@ -50,6 +50,15 @@ namespace API.Controllers
             return Ok(ApiResponse<UserDTO>.Success(result));
         }
 
+        /// <summary>Turns the "come back to your course" reminders on or off.</summary>
+        [Authorize]
+        [HttpPut("me/study-reminders")]
+        public async Task<ActionResult<ApiResponse>> SetStudyReminders([FromQuery, Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] bool enabled)
+        {
+            await mediator.Send(new Application.Features.Reminders.SetStudyRemindersCommand { Enabled = enabled }, HttpContext.RequestAborted);
+            return Ok(ApiResponse.Success("Saved."));
+        }
+
         /// <summary>Downloads a copy of the personal data the platform holds about the caller.</summary>
         [Authorize]
         [EnableRateLimiting(RateLimitPolicies.Account)]

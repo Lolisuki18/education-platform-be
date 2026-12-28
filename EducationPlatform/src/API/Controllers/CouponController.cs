@@ -8,6 +8,7 @@ using API.Helpers;
 using Application.Features.Coupons.Queries.GetCoupons;
 using Application.Features.Coupons.Queries.GetCouponById;
 using Application.Features.Coupons.Queries.GetAvailableCoupons;
+using Application.Features.Coupons;
 using Application.Features.Coupons.Commands.CreateCoupon;
 using Application.Features.Coupons.Commands.UpdateCoupon;
 using Application.Features.Coupons.Commands.UpdateCouponStatus;
@@ -42,6 +43,31 @@ namespace API.Controllers
         {
             var result = await mediator.Send(new GetAvailableCouponsQuery(), HttpContext.RequestAborted);
             return Ok(ApiResponse<IEnumerable<CouponDTO>>.Success(result));
+        }
+
+        [Authorize(Roles = "Teacher")]
+        [HttpGet("teacher/coupons")]
+        public async Task<ActionResult<ApiResponse<List<CouponDTO>>>> GetOwnCoupons()
+        {
+            var result = await mediator.Send(new GetTeacherCouponsQuery(), HttpContext.RequestAborted);
+            return Ok(ApiResponse<List<CouponDTO>>.Success(result));
+        }
+
+        /// <summary>A coupon for one of your courses. The discount comes out of your share, not the platform's.</summary>
+        [Authorize(Roles = "Teacher")]
+        [HttpPost("teacher/coupons")]
+        public async Task<ActionResult<ApiResponse<Guid>>> CreateOwnCoupon([FromBody] CreateTeacherCouponCommand command)
+        {
+            var id = await mediator.Send(command, HttpContext.RequestAborted);
+            return StatusCode(201, ApiResponse<Guid>.Success(id, "Coupon created successfully", 201));
+        }
+
+        [Authorize(Roles = "Teacher")]
+        [HttpPut("teacher/coupons/{id:guid}/status")]
+        public async Task<ActionResult<ApiResponse>> SetOwnCouponStatus(Guid id, [FromBody] UpdateCouponStatusRequest request)
+        {
+            await mediator.Send(new SetTeacherCouponStatusCommand { CouponID = id, IsActive = request.IsActive }, HttpContext.RequestAborted);
+            return Ok(ApiResponse.Success("Coupon status updated successfully"));
         }
 
         [Authorize(Policy = Policies.AdminOnly)]

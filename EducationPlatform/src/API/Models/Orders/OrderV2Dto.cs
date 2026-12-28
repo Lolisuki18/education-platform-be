@@ -35,6 +35,7 @@ namespace API.Models.Orders
         public Guid StudentID { get; set; }
         public Guid CourseID { get; set; }
         public string? CheckoutUrl { get; set; }
+        public Guid? BundleID { get; set; }
 
         public static OrderV2Dto From(OrderDTO order) => new()
         {
@@ -55,7 +56,8 @@ namespace API.Models.Orders
             PaidAt = order.PaidAt,
             StudentID = order.StudentID,
             CourseID = order.CourseID,
-            CheckoutUrl = order.CheckoutUrl
+            CheckoutUrl = order.CheckoutUrl,
+            BundleID = order.BundleID
         };
     }
 }
