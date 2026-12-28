@@ -290,7 +290,8 @@ namespace Infrastructure.Services
 
             var finalRelativePath = Path.Combine(
                 "videos",
-                $"{uploadId}.{normalizedExtension}"
+                // Not the uploadId: the client picks that, and could pick the name of somebody else's video
+                $"{Guid.NewGuid()}.{normalizedExtension}"
             );
 
             var finalFullPath = Path.Combine(root, finalRelativePath);

@@ -69,7 +69,7 @@ namespace Infrastructure.Services
         /// <summary>One canonical spelling per file, so a signature cannot be dodged with <c>//</c> or a leading slash.</summary>
         public static string Normalize(string path)
         {
-            var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            var segments = path.Split(new[] { '/', '\\' }, StringSplitOptions.RemoveEmptyEntries);
             var start = segments.Length > 0 && segments[0].Equals("media", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
             return string.Join('/', segments.Skip(start));
         }

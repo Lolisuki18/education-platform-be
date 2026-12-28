@@ -20,6 +20,9 @@ namespace Infrastructure.Persistence.Configurations
             entity.HasOne(r => r.Student).WithMany().HasForeignKey(r => r.StudentID).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(r => r.Course).WithMany().HasForeignKey(r => r.CourseID).OnDelete(DeleteBehavior.Restrict);
 
+            // Approving and rejecting at the same moment: the second one gets a 409
+            entity.Property(r => r.Status).IsConcurrencyToken();
+
             // One request per order: a refused one cannot be asked again
             entity.HasIndex(r => r.OrderID).IsUnique();
 
