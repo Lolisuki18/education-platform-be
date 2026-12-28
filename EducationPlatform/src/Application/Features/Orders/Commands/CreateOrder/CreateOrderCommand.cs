@@ -91,7 +91,8 @@ namespace Application.Features.Orders.Commands.CreateOrder
             decimal totalDiscount = validCoupons.Sum(c => c.DiscountFor(course.Price.Amount));
 
             // Apply discount
-            decimal finalPrice = Math.Max(0, course.Price.Amount - totalDiscount);
+            // Whole dong: PayOS takes no fractions, and the amount it reports back must equal the order total
+            decimal finalPrice = Math.Round(Math.Max(0, course.Price.Amount - totalDiscount), 0, MidpointRounding.AwayFromZero);
 
             // Apply domain - create commission from the price the student actually pays
             var commission = Commission.Create(

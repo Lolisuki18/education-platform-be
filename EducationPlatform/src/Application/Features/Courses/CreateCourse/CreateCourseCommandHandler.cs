@@ -36,6 +36,9 @@ namespace Application.Features.Courses.CreateCourse
             if (!_currentUser.Id.HasValue)
                 throw new AuthenticateException("User must be authenticated.");
 
+            foreach (var lesson in request.Chapters.SelectMany(c => c.Lessons))
+                await Editing.VideoOwnership.EnsureOwnAsync(_courseRepository, lesson.VideoUrl, _currentUser.Id.Value, cancellationToken);
+
             string thumbnailName = request.ThumbnailName;
             if (request.ThumbnailFileStream != null && !string.IsNullOrEmpty(request.ThumbnailFileExtension))
             {

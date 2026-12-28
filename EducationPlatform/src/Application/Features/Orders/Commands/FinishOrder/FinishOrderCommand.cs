@@ -86,20 +86,13 @@ namespace Application.Features.Orders.Commands.FinishOrder
             // Apply domain: update order status and raise OrderPaidEvent
             order.StudentPaid(null);
 
-            // Apply persistence
-            try
-            {
-                await _unitOfWork.BeginTransactionAsync();
-                await orderRepository.UpdateAsync(order.OrderID, order, cancellationToken);
-                await _unitOfWork.CommitAsync(order.StudentID.ToString());
+            // Apply persistence. A concurrent change (expiry sweeper, another delivery) throws on purpose: PayOS gets a
+            // failure and retries against the fresh order, instead of believing a payment was applied when it was not
+            await _unitOfWork.BeginTransactionAsync();
+            await orderRepository.UpdateAsync(order.OrderID, order, cancellationToken);
+            await _unitOfWork.CommitAsync(order.StudentID.ToString());
 
-                PlatformMetrics.OrdersPaid.Add(1);
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                // Another request finished (or cancelled) the same order between our read and write
-                _logger.LogInformation("Order {OrderCode} was changed concurrently while finishing it.", order.OrderCode);
-            }
+            PlatformMetrics.OrdersPaid.Add(1);
 
             return _mapper.Map<OrderDTO>(order);
         }

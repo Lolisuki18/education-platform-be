@@ -1,6 +1,7 @@
 using Application.Exceptions;
 using Application.Interface;
 using Domain.Common.Interfaces;
+using Domain.CourseManagement.Aggregate;
 using FluentValidation;
 using Mediation;
 using Microsoft.EntityFrameworkCore;
@@ -28,7 +29,7 @@ namespace Application.Features.Announcements
     /// <summary>Returns how many students were told. Delivery (in the app, and by e-mail when enabled) happens after the commit.</summary>
     public class AnnounceToCourseCommandHandler : IRequestHandler<AnnounceToCourseCommand, int>
     {
-        /// <summary>One announcement per course per this long, so a teacher cannot flood their students.</summary>
+        /// <summary>One announcement per course in this time (whatever its title), so a teacher cannot flood their students.</summary>
         public static readonly TimeSpan MinimumGap = TimeSpan.FromMinutes(10);
 
         private readonly IApplicationDBContext _db;
@@ -59,24 +60,24 @@ namespace Application.Features.Announcements
             if (course.TeacherID != userId)
                 throw new ForbiddenException("Only the teacher of the course can make announcements to it");
 
-            // The last announcement of this course is found in the audit-free way: the notification title carries the course
+            // Inside the transaction, so a failure further down gives the slot back
+            await _unitOfWork.BeginTransactionAsync();
+
+            // One statement decides: of two requests at the same moment only one gets through
+            var now = _time.GetUtcNow().UtcDateTime;
+            if (!await _unitOfWork.GetRepository<ICourseRepository>().TryRegisterAnnouncementAsync(request.CourseID, now, now - MinimumGap, ct))
+                throw new ConflictException("This course was announced to a moment ago. Wait a few minutes before sending another announcement.");
+
             var courseName = course.Title.Length <= 70 ? course.Title : course.Title[..67] + "...";
             var title = $"[{courseName}] {request.Title.Trim()}";
-            var since = _time.GetUtcNow().UtcDateTime - MinimumGap;
-            var recentlyTold = await _db.Notifications.AsNoTracking()
-                .AnyAsync(n => n.Title == title && n.CreatedAt >= since, ct);
-            if (recentlyTold)
-                throw new ConflictException("The same announcement was just sent. Wait a few minutes before sending it again.");
 
             var students = await _db.Enrollments.AsNoTracking()
                 .Where(e => e.CourseID == request.CourseID)
                 .Select(e => e.StudentID).Distinct().ToListAsync(ct);
 
-            foreach (var student in students)
-                await _notificationService.SendAsync(student.ToString(), title, request.Message.Trim(), ct);
+            // Stored and delivered in batches after the commit, not one round trip per student
+            await _notificationService.SendManyAsync(students.Select(s => s.ToString()).ToList(), title, request.Message.Trim(), ct);
 
-            // Nothing is saved here: the queued deliveries run when the unit of work completes
-            await _unitOfWork.BeginTransactionAsync();
             await _unitOfWork.CommitAsync(userId.ToString());
             return students.Count;
         }

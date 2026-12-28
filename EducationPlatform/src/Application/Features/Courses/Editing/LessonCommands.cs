@@ -27,7 +27,17 @@ namespace Application.Features.Courses.Editing
 
     public class AddLessonCommandHandler : CourseEditHandler<AddLessonCommand, Guid>
     {
-        public AddLessonCommandHandler(IUnitOfWork unitOfWork, ICurrentUser currentUser) : base(unitOfWork, currentUser) { }
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly ICurrentUser _currentUser;
+
+        public AddLessonCommandHandler(IUnitOfWork unitOfWork, ICurrentUser currentUser) : base(unitOfWork, currentUser)
+        {
+            _unitOfWork = unitOfWork;
+            _currentUser = currentUser;
+        }
+
+        protected override Task BeforeApplyAsync(AddLessonCommand c, CancellationToken ct) =>
+            VideoOwnership.EnsureOwnAsync(_unitOfWork.GetRepository<ICourseRepository>(), c.VideoUrl, _currentUser.Id!.Value, ct);
 
         protected override Guid Apply(Course course, AddLessonCommand c) =>
             course.AppendLesson(c.ChapterID, c.Title, c.Objectives, c.Description, c.VideoUrl).LessonID;
@@ -51,7 +61,17 @@ namespace Application.Features.Courses.Editing
 
     public class UpdateLessonCommandHandler : CourseEditHandler<UpdateLessonCommand, Unit>
     {
-        public UpdateLessonCommandHandler(IUnitOfWork unitOfWork, ICurrentUser currentUser, ReleasedFileCleaner fileCleaner) : base(unitOfWork, currentUser, fileCleaner) { }
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly ICurrentUser _currentUser;
+
+        public UpdateLessonCommandHandler(IUnitOfWork unitOfWork, ICurrentUser currentUser, ReleasedFileCleaner fileCleaner) : base(unitOfWork, currentUser, fileCleaner)
+        {
+            _unitOfWork = unitOfWork;
+            _currentUser = currentUser;
+        }
+
+        protected override Task BeforeApplyAsync(UpdateLessonCommand c, CancellationToken ct) =>
+            VideoOwnership.EnsureOwnAsync(_unitOfWork.GetRepository<ICourseRepository>(), c.VideoUrl, _currentUser.Id!.Value, ct);
 
         protected override IEnumerable<string> FilesReleasedBy(Course course, UpdateLessonCommand c) =>
             WorkingLessons(course).Where(l => l.LessonID == c.LessonID).Select(l => l.VideoUrl);
@@ -112,6 +132,16 @@ namespace Application.Features.Courses.Editing
         {
             course.ReorderLessons(c.ChapterID, c.LessonIDs);
             return Unit.Value;
+        }
+    }
+
+    internal static class VideoOwnership
+    {
+        /// <summary>The API signs a lesson's video link, so naming somebody else's file would hand it out.</summary>
+        public static async Task EnsureOwnAsync(ICourseRepository courses, string url, Guid teacherId, CancellationToken ct)
+        {
+            if (await courses.IsVideoOfAnotherTeacher(url, teacherId, ct))
+                throw new Application.Exceptions.ForbiddenException("This video belongs to another teacher's course.");
         }
     }
 
