@@ -324,14 +324,15 @@ namespace Domain.CourseManagement.Aggregate
             lesson.RemoveMaterial(materialId);
         }
 
-        public Assignment AppendAssignment(Guid lessonId, string title, string description, int maxScore) =>
-            EditableLesson(lessonId).AddAssignment(title, description, maxScore);
+        public Assignment AppendAssignment(Guid lessonId, string title, string description, int maxScore, int? dueDays = null) =>
+            EditableLesson(lessonId).AddAssignment(title, description, maxScore, dueDays);
 
-        public void ChangeAssignment(Guid assignmentId, string title, string description, int maxScore)
+        public void ChangeAssignment(Guid assignmentId, string title, string description, int maxScore, int? dueDays = null)
         {
             var assignment = EditableChapters().SelectMany(c => c.Lessons).Select(l => l.FindAssignment(assignmentId)).FirstOrDefault(a => a != null)
                 ?? throw new DomainException("The assignment does not belong to the version being edited");
             assignment.Update(title, description, maxScore);
+            assignment.SetDueDays(dueDays);
         }
 
         public void DropAssignment(Guid assignmentId)

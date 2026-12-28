@@ -10,6 +10,8 @@ namespace Domain.EnrollmentManagement.Aggregate
     {
         public const int MaxContentLength = 10_000;
         public const int MaxFeedbackLength = 2_000;
+        public const int MaxAttachmentBytes = 5 * 1024 * 1024;
+        public const int MaxAttachmentNameLength = 200;
 
         public Guid SubmissionID { get; private set; }
         public Guid AssignmentID { get; private set; }
@@ -18,6 +20,9 @@ namespace Domain.EnrollmentManagement.Aggregate
 
         public string Content { get; private set; }
         public DateTime SubmittedAt { get; private set; }
+
+        /// <summary>Name of the attached file; its bytes are a <see cref="SubmissionAttachment"/>.</summary>
+        public string? AttachmentName { get; private set; }
 
         public int? Score { get; private set; }
         public string? Feedback { get; private set; }
@@ -32,6 +37,16 @@ namespace Domain.EnrollmentManagement.Aggregate
 #pragma warning restore CS8618
 
         public AssignmentSubmission(Guid submissionId, Guid assignmentId, Guid enrollmentId, Guid studentId, string content, DateTime? submittedAt = null)
+            : this(submissionId, assignmentId, enrollmentId, studentId, submittedAt)
+        {
+            Content = ValidContent(content);
+        }
+
+        /// <summary>An answer that is only a file: the text stays empty, <see cref="Attach"/> adds the file.</summary>
+        public static AssignmentSubmission ForFile(Guid assignmentId, Guid enrollmentId, Guid studentId) =>
+            new(Guid.NewGuid(), assignmentId, enrollmentId, studentId, (DateTime?)null);
+
+        private AssignmentSubmission(Guid submissionId, Guid assignmentId, Guid enrollmentId, Guid studentId, DateTime? submittedAt)
         {
             if (assignmentId == Guid.Empty || enrollmentId == Guid.Empty || studentId == Guid.Empty)
                 throw new DomainException("A submission needs an assignment, an enrollment and a student");
@@ -40,7 +55,7 @@ namespace Domain.EnrollmentManagement.Aggregate
             AssignmentID = assignmentId;
             EnrollmentID = enrollmentId;
             StudentID = studentId;
-            Content = ValidContent(content);
+            Content = string.Empty;
             SubmittedAt = submittedAt ?? DateTime.UtcNow;
         }
 
@@ -60,6 +75,16 @@ namespace Domain.EnrollmentManagement.Aggregate
                 throw new DomainException("This assignment has been graded and can no longer be changed");
 
             Content = ValidContent(content);
+            SubmittedAt = at ?? DateTime.UtcNow;
+        }
+
+        /// <summary>A file was attached to the answer, replacing any earlier one. Not after grading.</summary>
+        public void Attach(string fileName, DateTime? at = null)
+        {
+            if (IsGraded)
+                throw new DomainException("This assignment has been graded and can no longer be changed");
+
+            AttachmentName = fileName;
             SubmittedAt = at ?? DateTime.UtcNow;
         }
 

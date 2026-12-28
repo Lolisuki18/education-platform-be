@@ -13,6 +13,12 @@ namespace Domain.CourseManagement.Entity
 
         public Guid LessonID { get; private set; }
 
+        /// <summary>
+        /// Days a student has from enrolling to send the answer; null for no deadline. Counted from enrolment, not a calendar
+        /// date: students join a course at any time.
+        /// </summary>
+        public int? DueDays { get; private set; }
+
         /// <summary>The first assignment this one was copied from (however many versions ago); null for an original.</summary>
         public Guid? SourceAssignmentID { get; private set; }
         #endregion
@@ -21,6 +27,18 @@ namespace Domain.CourseManagement.Entity
 #pragma warning disable CS8618
         protected Assignment() { }
 #pragma warning restore CS8618
+
+        public const int MaxDueDays = 365;
+
+        public static DateTime? DueAt(DateTime enrolledAt, int? dueDays) => dueDays.HasValue ? enrolledAt.AddDays(dueDays.Value) : null;
+
+        internal void SetDueDays(int? days)
+        {
+            if (days is < 1 or > MaxDueDays)
+                throw new Domain.Exceptions.DomainException($"The deadline must be 1 to {MaxDueDays} days after enrolling");
+
+            DueDays = days;
+        }
 
         internal void Update(string title, string description, int maxScore)
         {
@@ -36,7 +54,7 @@ namespace Domain.CourseManagement.Entity
         }
 
         internal Assignment CloneFor(Guid lessonId) =>
-            new(Guid.NewGuid(), Title, Description, MaxScore, lessonId) { SourceAssignmentID = SourceAssignmentID ?? AssignmentID };
+            new(Guid.NewGuid(), Title, Description, MaxScore, lessonId) { SourceAssignmentID = SourceAssignmentID ?? AssignmentID, DueDays = DueDays };
 
         public Assignment(
             Guid assignmentId,

@@ -179,6 +179,9 @@ namespace Application.Results
         public string Description { get; set; } = string.Empty;
         public int MaxScore { get; set; }
         public Guid LessonID { get; set; }
+
+        /// <summary>Days after enrolling the answer is due; null for no deadline.</summary>
+        public int? DueDays { get; set; }
     }
 
     public class MaterialDTO

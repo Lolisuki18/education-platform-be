@@ -161,7 +161,7 @@ namespace Domain.CourseManagement.Entity
             return material;
         }
 
-        public Assignment AddAssignment(string title, string description, int maxScore)
+        public Assignment AddAssignment(string title, string description, int maxScore, int? dueDays = null)
         {
             if (string.IsNullOrWhiteSpace(title))
                 throw new DomainException("Assignment title is required");
@@ -170,6 +170,7 @@ namespace Domain.CourseManagement.Entity
                 throw new DomainException("Assignment max score must be greater than zero");
 
             var assignment = new Assignment(Guid.NewGuid(), title.Trim(), description?.Trim() ?? "", maxScore, LessonID);
+            assignment.SetDueDays(dueDays);
             assignments.Add(assignment);
             return assignment;
         }

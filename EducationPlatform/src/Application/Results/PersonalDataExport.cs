@@ -79,6 +79,7 @@ namespace Application.Results
 
     public class ExportedAssignmentSubmission
     {
+        public string? AttachmentName { get; set; }
         public string AssignmentTitle { get; set; } = string.Empty;
         public string Content { get; set; } = string.Empty;
         public DateTime SubmittedAt { get; set; }

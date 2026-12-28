@@ -146,7 +146,7 @@ namespace Domain.CourseManagement.ValueObject
 
         private static void CompareAssignments(List<ContentChange> changes, Lesson before, Lesson after)
         {
-            static string Key(Assignment a) => $"{a.Title}|{a.Description}|{a.MaxScore}";
+            static string Key(Assignment a) => $"{a.Title}|{a.Description}|{a.MaxScore}|{a.DueDays}";
             var oldKeys = before.Assignments.Select(Key).ToHashSet();
             var newKeys = after.Assignments.Select(Key).ToHashSet();
 
