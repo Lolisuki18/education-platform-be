@@ -23,8 +23,8 @@ Các mục dưới đây không phải hướng dẫn chuẩn mà là giới h�
 - Hỏi đáp: gửi câu hỏi/trả lời giới hạn 10 lần/phút mỗi người (policy `discussion`). Khi một yêu cầu hoàn tiền đang chờ duyệt, khóa đó không cấp được chứng chỉ; duyệt hoàn tiền chỉ xóa khóa khỏi tài khoản nếu học viên không còn đơn đã thanh toán nào khác cho khóa đó.
 - Doanh thu, thống kê tổng hợp và thống kê giáo viên đều loại các đơn `Refunded`; thống kê giáo viên có thêm `refundedOrders`, `refundedAmount`.
 - Hoàn tiền: bước trả tiền thật làm thủ công trên PayOS, hệ thống chỉ ghi lại; chưa có luồng tự động.
-- Các migration `AddAssignmentSubmissions`, `AddCertificates`, `AddRefundRequests`, `AddAssignmentLineage`, `AddLessonDiscussions`, `AddWishlist`, `AddReviewReply`, `AddCouponScopeAndQuestionModeration`, `AddCourseLastAnnouncement`, `AddRefundStatusConcurrency` mới chỉ chạy được trên DB của test, chưa áp lên DB thật.
-- Chưa làm: chứng chỉ dạng PDF, giỏ hàng nhiều khóa, đăng nhập Google/2FA, chia doanh thu và rút tiền cho giáo viên, quét file mồ côi trên Cloudinary; chưa đo hiệu năng các truy vấn thống kê/bài nộp trên dữ liệu lớn.
+- Các migration `AddAssignmentSubmissions`, `AddCertificates`, `AddRefundRequests`, `AddAssignmentLineage`, `AddLessonDiscussions`, `AddWishlist`, `AddReviewReply`, `AddCouponScopeAndQuestionModeration`, `AddCourseLastAnnouncement`, `AddRefundStatusConcurrency`, `AddLearningFeatures`, `AddBundles` mới chỉ chạy được trên DB của test, chưa áp lên DB thật.
+- Chưa làm: chứng chỉ dạng PDF, giỏ hàng tự chọn nhiều khóa (mới có combo do giáo viên gom sẵn), đăng nhập Google/2FA, chia doanh thu và rút tiền cho giáo viên, quét file mồ côi trên Cloudinary; chưa đo hiệu năng các truy vấn thống kê/bài nộp trên dữ liệu lớn.
 
 **Khi đọc số đo**
 

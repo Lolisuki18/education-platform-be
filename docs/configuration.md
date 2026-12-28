@@ -42,6 +42,7 @@
 | `Database:AutoMigrate` | `true` | Tự migrate + seed lúc khởi động |
 | `Retention:*` | bật, 7 / 365 / 7 ngày | Dọn refresh session hết hạn, audit log cũ, tài khoản không xác thực email (và `NotificationDays` cho thông báo) |
 | `Notifications:EmailEnabled` | `true` | Gửi email kèm mỗi thông báo trong app |
+| `Reminders:Enabled` | `false` | Nhắc học viên bỏ dở khóa học (xem [Nhắc học](features.md#-nhắc-học)) |
 | `OutputCache:Enabled` / `PublicSeconds` | bật, 30 giây | Cache GET công khai (danh sách khoá học, lớp, môn…), **chỉ cho khách chưa đăng nhập** |
 | `Caching:Enabled` | `true` | Cache 2 phút cho báo cáo thống kê (theo người dùng và tham số) |
 | `Orders:ExpiredOrderCleanupEnabled` | `true` | Job huỷ đơn chưa thanh toán sau ~20 phút và hoàn lại coupon |

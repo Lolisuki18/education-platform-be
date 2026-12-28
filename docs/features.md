@@ -112,7 +112,34 @@ Khi học viên chuyển sang bản mới của khóa, bài nộp đi theo sang 
 
 ## 🎟️ Mã giảm giá
 
-Admin tạo mã (`POST /api/admin/coupons`) giảm theo số tiền cố định (`discountAmount`) hoặc theo phần trăm (`discountPercent` 1–100, khi đó `discountAmount` bị bỏ qua), có thể giới hạn cho một khóa (`courseID`; để trống là mọi khóa). Mã không đúng khóa bị bỏ qua khi tạo đơn và không bị tính lượt dùng. Phần trăm tính trên giá gốc của khóa; tổng giảm không vượt quá giá. Chưa có: giáo viên tự tạo mã cho khóa của mình (cần quy tắc ai chịu phần giảm trong hoa hồng), và giới hạn mỗi học viên một lần.
+Admin tạo mã (`POST /api/admin/coupons`) giảm theo số tiền cố định (`discountAmount`) hoặc theo phần trăm (`discountPercent` 1–100, khi đó `discountAmount` bị bỏ qua), có thể giới hạn cho một khóa (`courseID`; để trống là mọi khóa). Mã không đúng khóa bị bỏ qua khi tạo đơn và không bị tính lượt dùng. Phần trăm tính trên giá gốc của khóa; tổng giảm không vượt quá giá.
+
+- **Mỗi học viên dùng một mã một lần**, dù mã còn lượt. Đơn đã huỷ không tính.
+- **Mã của giáo viên:** `GET` / `POST /api/teacher/coupons` (bắt buộc `courseID` là khóa của mình), `PUT /api/teacher/coupons/{id}/status` `{ "isActive" }`. Phần giảm **trừ vào phần của giáo viên**: nền tảng vẫn nhận 15% trên giá trước khi trừ mã này, nhưng không quá số tiền học viên trả. Ví dụ giá 10.000, mã 50%: học viên trả 5.000, nền tảng 1.500, giáo viên 3.500.
+
+## 📦 Combo khóa học
+
+Giáo viên bán 2–10 khóa đang bán của mình với một giá rẻ hơn tổng giá lẻ: `GET` / `POST /api/teacher/bundles` `{ "title", "price", "courseIDs" }`, `PUT /api/teacher/bundles/{id}/status?isActive=`. Ai cũng xem được combo đang bán ở `GET /api/bundles`; học viên mua bằng `POST /api/bundles/{id}/orders`.
+
+- Một lần thanh toán tạo **mỗi khóa một đơn**, dùng chung mã PayOS. Số tiền chia theo tỷ lệ giá từng khóa (đồng nguyên), nên doanh thu và ghi danh vẫn tính theo khóa.
+- Không áp mã giảm giá cho combo. Đã sở hữu một khóa trong combo thì không mua được (409).
+- **Hoàn tiền cả gói:** yêu cầu hoàn một khóa sẽ tạo yêu cầu cho mọi khóa trong lần mua đó, và mọi khóa phải đủ điều kiện. Admin duyệt hoặc từ chối một yêu cầu thì cả nhóm được quyết định cùng lúc; số tiền chuyển lại là **tổng** các yêu cầu cùng `orderCode`.
+
+## ⏯️ Xem tiếp video
+
+`POST /api/enrollments/progress/lesson` nhận thêm `positionSeconds` (bỏ qua thì giữ vị trí đã lưu); `GET /api/enrollments/{id}` trả `lastPositionSeconds` theo từng bài. Client tự quyết định tần suất gửi (ví dụ 15 giây một lần); việc lưu vị trí không ghi vào `AuditLog`.
+
+## 👀 Học thử bài miễn phí
+
+Giáo viên đặt `isPreview` khi thêm hoặc sửa bài học (đi qua bản nháp và duyệt như mọi thay đổi nội dung; bỏ qua khi sửa thì giữ nguyên). `GET /api/courses/{id}/preview` (không cần đăng nhập) trả các bài học thử của bản đang bán: tiêu đề, mô tả và link video có chữ ký. Không kèm quiz, tài liệu, bài tập.
+
+## 🗒️ Ghi chú theo bài học
+
+Ghi chú riêng của học viên, có thể gắn mốc video (`atSecond`), tối đa 2.000 ký tự: `GET` / `POST /api/courses/{courseId}/lessons/{lessonId}/notes`, `PUT` / `DELETE /api/notes/{noteId}`. Ghi chú đi theo bài học khi đổi phiên bản, có trong bản xuất dữ liệu và bị xóa khi xóa tài khoản.
+
+## ⏰ Nhắc học
+
+Khi `Reminders:Enabled=true`, job chạy mỗi ngày nhắc học viên chưa hoàn thành khóa và đã nghỉ từ 7 đến 30 ngày (thông báo trong app, kèm email). Mỗi đợt nghỉ chỉ nhắc một lần. Người dùng tắt bằng `PUT /api/user/me/study-reminders?enabled=false`.
 
 ## ❤️ Danh sách yêu thích & gợi ý khóa học
 

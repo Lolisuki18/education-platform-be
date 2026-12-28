@@ -20,6 +20,8 @@ x-api-environment: &api-environment
   Swagger__Enabled: "false"
   Database__SeedDemoData: "false"
   Database__AutoMigrate: "false"
+  # Study reminder e-mails to idle students; off until you turn them on
+  Reminders__Enabled: ${REMINDERS_ENABLED:-false}
 
   ConnectionStrings__Default: "Host=db;Database=educationplatform;Username=educationplatform;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}"
   Redis__ConnectionString: "redis:6379,password=${REDIS_PASSWORD:?set REDIS_PASSWORD}"
