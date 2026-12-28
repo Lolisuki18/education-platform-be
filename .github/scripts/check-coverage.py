@@ -3,8 +3,8 @@
 
 Usage: check-coverage.py <directory with coverage.cobertura.xml files> <minimum percent>
 
-Only the Domain and Application assemblies are measured. The Infrastructure and API
-layers are exercised by the integration tests, which run separately against PostgreSQL.
+Only the Domain and Application assemblies are measured. Every report found (unit and integration tests) is merged:
+a line counts once, and is covered when any of them ran it.
 """
 import glob
 import sys
@@ -14,15 +14,18 @@ MEASURED = {"Domain", "Application"}
 
 directory, minimum = sys.argv[1], float(sys.argv[2])
 
-covered = valid = 0
+hit = {}  # (file, line number) -> ran in any report
 for path in glob.glob(f"{directory}/**/coverage.cobertura.xml", recursive=True):
     for package in ET.parse(path).getroot().iter("package"):
         if package.get("name") not in MEASURED:
             continue
-        for line in package.iter("line"):
-            valid += 1
-            if int(line.get("hits", "0")) > 0:
-                covered += 1
+        for cls in package.iter("class"):
+            for line in cls.iter("line"):
+                key = (cls.get("filename"), line.get("number"))
+                hit[key] = hit.get(key, False) or int(line.get("hits", "0")) > 0
+
+valid = len(hit)
+covered = sum(hit.values())
 
 if valid == 0:
     sys.exit("No coverage data found - did the tests run with --collect:'XPlat Code Coverage'?")

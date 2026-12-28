@@ -65,13 +65,17 @@ jobs:
         --configuration Release --no-build --verbosity minimal
         --logger trx --collect:"XPlat Code Coverage" --results-directory coverage
 
-    - name: Enforce coverage of the Domain and Application layers
-      run: python3 .github/scripts/check-coverage.py coverage "$MIN_LINE_COVERAGE"
-
     - name: Run integration tests
-      run: dotnet test EducationPlatform/tests/IntegrationTests --configuration Release --no-build --verbosity minimal --logger trx
+      run: >
+        dotnet test EducationPlatform/tests/IntegrationTests
+        --configuration Release --no-build --verbosity minimal
+        --logger trx --collect:"XPlat Code Coverage" --results-directory coverage
       env:
         TEST_DB_CONNECTION_STRING: Host=localhost;Database=EducationPlatformDB_Test;Username=postgres;Password=${{ env.TEST_DB_PASSWORD }}
+
+    # After both suites: many features are exercised only by the integration tests
+    - name: Enforce coverage of the Domain and Application layers
+      run: python3 .github/scripts/check-coverage.py coverage "$MIN_LINE_COVERAGE"
 
     - name: Upload coverage report
       if: always()
