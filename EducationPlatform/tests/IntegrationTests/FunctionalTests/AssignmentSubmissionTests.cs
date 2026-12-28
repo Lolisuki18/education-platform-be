@@ -34,10 +34,15 @@ namespace IntegrationTests.FunctionalTests
                 var chapter = course.AddChapter("Chapter", "Basics", 1);
                 var lesson = chapter.AddLesson("A", "o", "d", "https://example.com/a.mp4");
                 var assignment = lesson.AddAssignment("Essay", "Write something", 10);
+                var quiz = lesson.AddQuiz("One?", null);
+                quiz.AddAnswer(Domain.CourseManagement.Enum.QuizType.TrueFalse, trueFalseValue: true);
+                lesson.AddQuiz("Two?", null).AddAnswer(Domain.CourseManagement.Enum.QuizType.TrueFalse, trueFalseValue: true);
                 course.MarkAsPublished(DateTime.UtcNow);
                 db.Set<Course>().Add(course);
 
                 var enrollment = new Enrollment(Guid.NewGuid(), student.UserID, course.CourseID, null);
+                var progress = enrollment.CourseProgress.AddChapterProgress(chapter.ChapterID).AddLessonProgress(lesson.LessonID);
+                progress.AddQuizProgress(quiz.QuizID).RegisterAttempt(true);
                 db.Set<Enrollment>().Add(enrollment);
                 await db.SaveChangesAsync();
                 return new Setup(course.CourseID, enrollment.EnrollmentID, assignment.AssignmentID);
@@ -89,6 +94,64 @@ namespace IntegrationTests.FunctionalTests
 
             // A graded answer is final
             (await student.PutAsJsonAsync(url, new { Content = "too late" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
+
+        [Fact]
+        public async Task AFileIsAttached_ReadOnlyByItsStudentAndTeacher_AndTheClassExports()
+        {
+            var s = await CreateCourseWithAssignmentAsync();
+            var student = await CreateAuthenticatedClientAsync("student@example.com", "Password123!");
+            var teacher = await CreateAuthenticatedClientAsync("teacher@example.com", "Password123!");
+            var otherTeacher = await CreateAuthenticatedClientAsync("teacher2@example.com", "Password123!");
+            var url = $"/api/enrollments/{s.EnrollmentId}/assignments/{s.AssignmentId}/submission";
+            var pdf = "%PDF-1.4 homework"u8.ToArray();
+            Task<HttpResponseMessage> Attach(byte[] data, string name) => student.PutAsync(url + "/attachment",
+                new MultipartFormDataContent { { new ByteArrayContent(data), "file", name } });
+
+            // A file alone is an answer
+            (await Attach(pdf, "a.pdf")).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await student.PutAsJsonAsync(url, new { Content = "=see the file" })).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await Attach("<html>"u8.ToArray(), "a.pdf")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await Attach(pdf, "first.pdf")).StatusCode.Should().Be(HttpStatusCode.OK);
+            var replaced = await Attach(pdf, "../../homework.exe");
+            replaced.StatusCode.Should().Be(HttpStatusCode.OK, await replaced.Content.ReadAsStringAsync());
+            using var sent = JsonDocument.Parse(await replaced.Content.ReadAsStringAsync());
+            sent.RootElement.GetProperty("data").GetProperty("attachmentName").GetString().Should().Be("homework.pdf");
+
+            var file = $"/api/submissions/{sent.RootElement.GetProperty("data").GetProperty("submissionID").GetGuid()}/attachment";
+            (await student.GetByteArrayAsync(file)).Should().Equal(pdf);
+            (await teacher.GetByteArrayAsync(file)).Should().Equal(pdf);
+            (await otherTeacher.GetAsync(file)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await Factory.CreateClient().GetAsync(file)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+            var export = $"/api/courses/{s.CourseId}/grades/export";
+            (await otherTeacher.GetAsync(export)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            var csv = await teacher.GetStringAsync(export);
+            csv.Should().Contain("student_name").And.Contain("\"Student User\"").And.Contain("\"Essay\",\"\",\"10\"");
+        }
+
+        [Fact]
+        public async Task ALateAnswerIsTakenAndMarkedLate_AndTheExportCountsRightQuizzes()
+        {
+            var s = await CreateCourseWithAssignmentAsync();
+            // Due one day after enrolling, and the student enrolled three days ago; one of the two quizzes answered right
+            await ExecuteDbContextAsync(async db =>
+            {
+                await db.Set<Domain.CourseManagement.Entity.Assignment>().Where(a => a.AssignmentID == s.AssignmentId)
+                    .ExecuteUpdateAsync(u => u.SetProperty(a => a.DueDays, 1));
+                return await db.Set<Enrollment>().Where(e => e.EnrollmentID == s.EnrollmentId)
+                    .ExecuteUpdateAsync(u => u.SetProperty(e => e.EnrolledAt, DateTime.UtcNow.AddDays(-3)));
+            });
+            var student = await CreateAuthenticatedClientAsync("student@example.com", "Password123!");
+            var teacher = await CreateAuthenticatedClientAsync("teacher@example.com", "Password123!");
+
+            var sent = await student.PutAsJsonAsync($"/api/enrollments/{s.EnrollmentId}/assignments/{s.AssignmentId}/submission", new { Content = "sorry" });
+            sent.StatusCode.Should().Be(HttpStatusCode.OK, await sent.Content.ReadAsStringAsync());
+            using var body = JsonDocument.Parse(await sent.Content.ReadAsStringAsync());
+            body.RootElement.GetProperty("data").GetProperty("isLate").GetBoolean().Should().BeTrue();
+
+            var csv = await teacher.GetStringAsync($"/api/courses/{s.CourseId}/grades/export");
+            csv.Should().Contain("\"quiz_correct\",\"quiz_total\"").And.Contain("\"yes\"").And.Contain("\"1\",\"2\",\"Essay\"");
         }
 
         [Fact]
