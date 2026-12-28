@@ -10,6 +10,9 @@ namespace Infrastructure.Services.Email
     public interface IEmailOutbox
     {
         Task EnqueueAsync(EmailMessage message, CancellationToken cancellationToken = default);
+
+        /// <summary>Stores all of them with one save and wakes the sender once.</summary>
+        Task EnqueueManyAsync(IReadOnlyCollection<EmailMessage> messages, CancellationToken cancellationToken = default);
     }
 
     /// <summary>Wakes the sender as soon as something is queued instead of waiting for its next poll.</summary>
@@ -46,6 +49,30 @@ namespace Infrastructure.Services.Email
             _scopeFactory = scopeFactory;
             _signal = signal;
             _time = time;
+        }
+
+        public async Task EnqueueManyAsync(IReadOnlyCollection<EmailMessage> messages, CancellationToken cancellationToken = default)
+        {
+            if (messages.Count == 0)
+                return;
+
+            var now = _time.GetUtcNow().UtcDateTime;
+            using (var scope = _scopeFactory.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<EducationPlatformDBContext>();
+                db.OutboxEmails.AddRange(messages.Select(message => new OutboxEmail
+                {
+                    Id = Guid.NewGuid(),
+                    ToAddress = message.To,
+                    Subject = message.Subject.Length > 500 ? message.Subject[..500] : message.Subject,
+                    Body = message.Body,
+                    CreatedAt = now,
+                    NextAttemptAt = now
+                }));
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            _signal.Notify();
         }
 
         public async Task EnqueueAsync(EmailMessage message, CancellationToken cancellationToken = default)

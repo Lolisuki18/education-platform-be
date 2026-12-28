@@ -116,11 +116,6 @@ namespace IntegrationTests
 
                 var fakeVerifier = new Mock<Application.Interface.IPayOSSignatureVerifier>();
                 fakeVerifier
-                    .Setup(v => v.VerifyRedirectSignature(
-                        It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(),
-                        It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
-                    .Returns(true);
-                fakeVerifier
                     .Setup(v => v.VerifyWebhookSignature(It.IsAny<IDictionary<string, string?>>(), It.IsAny<string>(), It.IsAny<string>()))
                     .Returns(true);
 

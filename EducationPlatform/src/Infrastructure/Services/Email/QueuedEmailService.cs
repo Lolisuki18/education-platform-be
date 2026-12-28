@@ -27,6 +27,9 @@ namespace Infrastructure.Services.Email
         public Task SendEmailAsync(string toEmail, string subject, string body)
             => _outbox.EnqueueAsync(new EmailMessage(toEmail, subject, body));
 
+        public Task SendEmailsAsync(IReadOnlyCollection<(string To, string Subject, string Body)> messages)
+            => _outbox.EnqueueManyAsync(messages.Select(m => new EmailMessage(m.To, m.Subject, m.Body)).ToList());
+
         internal static string BuildPasswordChangedTemplate(DateTime whenUtc)
         {
             return $@"

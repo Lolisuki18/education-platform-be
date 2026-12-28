@@ -10691,52 +10691,17 @@
         "tags": [
           "Orders"
         ],
-        "summary": "Where PayOS sends the browser after the payment page. Verifies the signature, then redirects to the frontend.",
+        "summary": "Where PayOS sends the browser after paying. Unsigned, so it only picks the frontend page; the webhook marks orders paid.",
         "parameters": [
           {
-            "name": "Status",
+            "name": "status",
             "in": "query",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "OrderCode",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Id",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Code",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Signature",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Amount",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Cancel",
+            "name": "cancel",
             "in": "query",
             "schema": {
               "type": "string"

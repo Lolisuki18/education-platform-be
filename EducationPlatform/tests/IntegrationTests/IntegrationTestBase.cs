@@ -133,8 +133,8 @@ namespace IntegrationTests
         }
 
         /// <summary>
-        /// Plays the browser redirect PayOS performs after payment. The redirect is not followed, so the
-        /// test can assert where the API sends the user.
+        /// Plays what PayOS does after a payment: the webhook (when paid), then the browser redirect. The redirect is
+        /// not followed, so the test can assert where the API sends the user.
         /// </summary>
         protected async Task<HttpResponseMessage> ReturnFromPayOsAsync(long orderCode, string status = "PAID", bool cancelled = false)
         {
@@ -143,9 +143,16 @@ namespace IntegrationTests
                 AllowAutoRedirect = false
             });
 
-            // The signature is checked by a fake verifier in the test host, but it must be present
+            if (status == "PAID" && !cancelled)
+            {
+                // The signature is checked by a fake verifier in the test host
+                var webhook = await client.PostAsJsonAsync("/api/orders/webhook",
+                    new { code = "00", data = new { orderCode }, signature = "test-signature" });
+                webhook.EnsureSuccessStatusCode();
+            }
+
             return await client.GetAsync(
-                $"/api/orders/return?status={status}&orderCode={orderCode}&cancel={(cancelled ? "true" : "false")}&signature=test-signature");
+                $"/api/orders/return?status={status}&orderCode={orderCode}&cancel={(cancelled ? "true" : "false")}");
         }
 
         protected async Task ExecuteDbContextAsync(Func<EducationPlatformDBContext, Task> action)
