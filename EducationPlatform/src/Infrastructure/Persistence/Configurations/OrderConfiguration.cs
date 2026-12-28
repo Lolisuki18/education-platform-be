@@ -69,6 +69,8 @@ namespace Infrastructure.Persistence.Configurations
                   .IsUnique();
 
             entity.HasIndex(p => p.OrderCode);
+
+            entity.HasOne<Bundle>().WithMany().HasForeignKey(p => p.BundleID).OnDelete(DeleteBehavior.Restrict);
         }
     }
 }

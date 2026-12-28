@@ -16,6 +16,8 @@ namespace Infrastructure.Persistence.Configurations
             entity.Property(e => e.Status).IsRequired();
             entity.Property(e => e.EnrolledAt).IsRequired();
             entity.Property(e => e.CompletedAt);
+            entity.Property(e => e.LastActivityAt);
+            entity.Property(e => e.LastReminderAt);
 
             entity.Property(e => e.StudentID).IsRequired();
             entity.Property(e => e.CourseID).IsRequired();

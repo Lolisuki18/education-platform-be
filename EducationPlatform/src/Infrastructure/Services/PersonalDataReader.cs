@@ -140,6 +140,19 @@ namespace Infrastructure.Services
                 })
                 .ToListAsync(cancellationToken);
 
+            var notes = await _db.LessonNotes
+                .AsNoTracking()
+                .Where(n => n.StudentID == userId)
+                .OrderByDescending(n => n.CreatedAt)
+                .Select(n => new ExportedNote
+                {
+                    CourseTitle = _db.Courses.Where(x => x.CourseID == n.CourseID).Select(x => x.Title).FirstOrDefault() ?? string.Empty,
+                    Body = n.Body,
+                    AtSecond = n.AtSecond,
+                    CreatedAt = n.CreatedAt
+                })
+                .ToListAsync(cancellationToken);
+
             var certificates = await _db.Certificates
                 .AsNoTracking()
                 .Where(c => c.StudentID == userId)
@@ -190,6 +203,7 @@ namespace Infrastructure.Services
                 AssignmentSubmissions = submissions,
                 Certificates = certificates,
                 Questions = questions,
+                Notes = notes,
                 RefundRequests = refunds,
                 CoursesTaught = coursesTaught
             };
