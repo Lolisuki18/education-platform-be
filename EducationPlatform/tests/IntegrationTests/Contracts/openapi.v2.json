@@ -3162,7 +3162,7 @@
         "tags": [
           "Certificates"
         ],
-        "summary": "The certificate as a page to print or save as PDF (public, like the check: the code is the secret). A QR code on it\r\npoints back to the check, so whoever gets the paper can verify it.",
+        "summary": "The certificate as a page to print or save as PDF (public, like the check: the code is the secret). A QR code on it\npoints back to the check, so whoever gets the paper can verify it.",
         "parameters": [
           {
             "name": "code",
@@ -6115,7 +6115,7 @@
         "tags": [
           "CourseContent"
         ],
-        "summary": "Adds many quizzes to a lesson from a CSV file (multipart, field \u0060file\u0060). Columns: question, type\r\n(single, multiple, truefalse), options, answers, note; options and answers separated by |. Any bad row refuses the\r\nwhole file. Importing the same file twice adds the questions twice.",
+        "summary": "Adds many quizzes to a lesson from a CSV file (multipart, field \u0060file\u0060). Columns: question, type\n(single, multiple, truefalse), options, answers, note; options and answers separated by |. Any bad row refuses the\nwhole file. Importing the same file twice adds the questions twice.",
         "parameters": [
           {
             "name": "courseId",
@@ -8828,7 +8828,7 @@
         "tags": [
           "Courses"
         ],
-        "summary": "What a version changes against another (default: the one waiting for a review, or being worked on, against the one on sale).\r\nAdministrators, and the teacher of the course.",
+        "summary": "What a version changes against another (default: the one waiting for a review, or being worked on, against the one on sale).\nAdministrators, and the teacher of the course.",
         "parameters": [
           {
             "name": "id",
@@ -13631,7 +13631,7 @@
         "tags": [
           "Reviews"
         ],
-        "summary": "The same reviews, newest first, read with a cursor instead of a page number: send the previous answer\u0027s\r\n\u0060nextCursor\u0060 to continue. Rows added or removed meanwhile can never make a page skip or repeat a review.",
+        "summary": "The same reviews, newest first, read with a cursor instead of a page number: send the previous answer\u0027s\n\u0060nextCursor\u0060 to continue. Rows added or removed meanwhile can never make a page skip or repeat a review.",
         "parameters": [
           {
             "name": "courseId",
@@ -15140,7 +15140,7 @@
         "tags": [
           "Submissions"
         ],
-        "summary": "Attaches one file (multipart, field \u0060file\u0060: PDF, PNG or JPEG, at most 5 MB) to an answer already sent, replacing\r\nthe earlier file. Not after grading.",
+        "summary": "Attaches one file (multipart, field \u0060file\u0060: PDF, PNG or JPEG, at most 5 MB) to an answer already sent, replacing\nthe earlier file. Not after grading.",
         "parameters": [
           {
             "name": "enrollmentId",

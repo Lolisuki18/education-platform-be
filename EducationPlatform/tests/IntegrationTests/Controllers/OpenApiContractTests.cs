@@ -31,7 +31,9 @@ namespace IntegrationTests.Controllers
             return JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
         }
 
-        private static string Canonical(JsonNode node) => node.ToJsonString(Pretty).Replace("\r\n", "\n");
+        // Descriptions come from XML comments, so they carry the line endings of the checkout they were built from: CRLF on
+        // Windows, LF on the CI runner. Both the file's own line endings and the escaped ones inside strings are evened out
+        private static string Canonical(JsonNode node) => node.ToJsonString(Pretty).Replace("\r\n", "\n").Replace("\\r\\n", "\\n");
 
         private static string SnapshotDirectory()
         {

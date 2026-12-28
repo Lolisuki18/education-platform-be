@@ -9,6 +9,7 @@ using Domain.CourseManagement.Aggregate;
 using Domain.EnrollmentManagement.Aggregate;
 using Domain.IdentityManagement.Aggregate;
 using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
@@ -128,6 +129,26 @@ namespace IntegrationTests.FunctionalTests
             (await otherTeacher.GetAsync(export)).StatusCode.Should().Be(HttpStatusCode.NotFound);
             var csv = await teacher.GetStringAsync(export);
             csv.Should().Contain("student_name").And.Contain("\"Student User\"").And.Contain("\"Essay\",\"\",\"10\"");
+        }
+
+        [Fact]
+        public async Task AnAssignmentNearlyDueIsRemindedOnce()
+        {
+            var s = await CreateCourseWithAssignmentAsync();
+            Task<int> SetDueDays(int days) => ExecuteDbContextAsync(db => db.Set<Domain.CourseManagement.Entity.Assignment>()
+                .Where(a => a.AssignmentID == s.AssignmentId).ExecuteUpdateAsync(u => u.SetProperty(a => a.DueDays, days)));
+            async Task<int> Send()
+            {
+                using var scope = Factory.Services.CreateScope();
+                return await scope.ServiceProvider.GetRequiredService<Mediation.ISender>()
+                    .Send(new Application.Features.Reminders.SendDeadlineRemindersCommand());
+            }
+
+            await SetDueDays(10);
+            (await Send()).Should().Be(0); // still far away
+            await SetDueDays(1);
+            (await Send()).Should().Be(1);
+            (await Send()).Should().Be(0);
         }
 
         [Fact]
