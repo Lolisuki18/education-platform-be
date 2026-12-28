@@ -33,6 +33,10 @@ namespace Domain.IdentityManagement.Aggregate
         public DateTime? DeletedAt { get; private set; }
         /// <summary>Access tokens issued before this moment are no longer accepted (set whenever all sessions are revoked).</summary>
         public DateTime? TokensValidFrom { get; private set; }
+        /// <summary>The user asked not to get "come back to your course" reminders.</summary>
+        public bool StudyRemindersOff { get; private set; }
+
+        public void SetStudyReminders(bool enabled) => StudyRemindersOff = !enabled;
         public bool IsDeleted => DeletedAt.HasValue;
         public IReadOnlyCollection<RefreshSession> RefreshSessions => _refreshSessions.AsReadOnly();
         #endregion

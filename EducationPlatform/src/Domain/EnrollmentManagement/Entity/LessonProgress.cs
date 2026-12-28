@@ -15,6 +15,9 @@ namespace Domain.EnrollmentManagement.Entity
         public bool IsCompleted { get; private set; }
         public DateTime? CompletedAt { get; private set; }
 
+        /// <summary>Where the student stopped in the video, in seconds, to resume from.</summary>
+        public int LastPositionSeconds { get; private set; }
+
         public Guid ChapterProgressID { get; private set; }
         public Guid LessonID { get; private set; }
 
@@ -79,6 +82,14 @@ namespace Domain.EnrollmentManagement.Entity
                 IsCompleted = false;
                 CompletedAt = null;
             }
+        }
+
+        public void WatchedUpTo(int seconds)
+        {
+            if (seconds < 0)
+                throw new DomainException("Video position cannot be negative");
+
+            LastPositionSeconds = seconds;
         }
 
         public void MarkCompleted()

@@ -83,6 +83,8 @@ namespace Domain.CourseManagement.ValueObject
                 Compare(details, "Description", before.Lesson.Description, after.Lesson.Description);
                 if (before.Lesson.VideoUrl != after.Lesson.VideoUrl)
                     details.Add("Video replaced");
+                if (before.Lesson.IsPreview != after.Lesson.IsPreview)
+                    details.Add(after.Lesson.IsPreview ? "Now a free preview" : "No longer a free preview");
                 if (before.Lesson.Order != after.Lesson.Order)
                     details.Add($"Position: {before.Lesson.Order} -> {after.Lesson.Order}");
                 if (details.Count > 0)

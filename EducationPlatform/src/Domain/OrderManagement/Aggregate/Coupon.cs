@@ -85,8 +85,12 @@ namespace Domain.OrderManagement.Aggregate
             DateTime expiredDate,
             int maxUsage,
             int? discountPercent = null,
-            Guid? courseId = null)
+            Guid? courseId = null,
+            bool fundedByTeacher = false)
         {
+            if (fundedByTeacher && courseId == null)
+                throw new DomainException("A teacher coupon must be for one course");
+
             if (couponId == Guid.Empty)
                 throw new DomainException("Coupon ID cannot be empty");
 
@@ -127,7 +131,7 @@ namespace Domain.OrderManagement.Aggregate
 
             DiscountPercent = discountPercent;
             CourseID = courseId;
-            Type = CouponType.Marketing;
+            Type = fundedByTeacher ? CouponType.Teacher : CouponType.Marketing;
             StartDate = startDate;
             ExpiredDate = expiredDate;
             MaxUsage = maxUsage;

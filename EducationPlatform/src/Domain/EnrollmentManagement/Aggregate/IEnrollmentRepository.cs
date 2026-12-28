@@ -38,7 +38,7 @@ namespace Domain.EnrollmentManagement.Aggregate
         Task MigrateToLiveVersion(Guid enrollmentId, CancellationToken cancellationToken = default);
 
         // Upsert lesson progress (handles chapters internally)
-        Task UpsertLessonProgress(Guid enrollmentId, Guid chapterId, Guid lessonId, bool isCompleted, CancellationToken cancellationToken = default);
+        Task UpsertLessonProgress(Guid enrollmentId, Guid chapterId, Guid lessonId, bool isCompleted, int? positionSeconds = null, CancellationToken cancellationToken = default);
 
         // Upsert quiz progress (handles chapters/lessons internally)
         Task<(bool isCorrect, List<string> correctAnswers, string explanation)> UpsertQuizProgress(

@@ -17,6 +17,12 @@ namespace Domain.EnrollmentManagement.Aggregate
         public DateTime EnrolledAt { get; private set; }
         public DateTime? CompletedAt { get; private set; }
 
+        /// <summary>The last time the student watched or answered something; study reminders are based on it.</summary>
+        public DateTime? LastActivityAt { get; private set; }
+
+        /// <summary>When the last study reminder was sent: one per idle period.</summary>
+        public DateTime? LastReminderAt { get; private set; }
+
         public Guid StudentID { get; private set; }
         public Guid CourseID { get; private set; }
 
@@ -78,6 +84,10 @@ namespace Domain.EnrollmentManagement.Aggregate
             CourseProgress?.MoveTo(map);
             CourseVersionID = courseVersionId;
         }
+
+        public void RecordActivity() => LastActivityAt = DateTime.UtcNow;
+
+        public void RecordReminder() => LastReminderAt = DateTime.UtcNow;
 
         public void CompleteEnrollment(DateTime? completedAt)
         {
