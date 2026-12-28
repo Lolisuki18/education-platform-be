@@ -115,7 +115,8 @@ namespace Application.Features.Courses.CreateCourse
                         var assignment = lesson.AddAssignment(
                             assignmentDto.Title,
                             assignmentDto.Description,
-                            assignmentDto.MaxScore);
+                            assignmentDto.MaxScore,
+                            assignmentDto.DueDays);
                     }
                 }
             }

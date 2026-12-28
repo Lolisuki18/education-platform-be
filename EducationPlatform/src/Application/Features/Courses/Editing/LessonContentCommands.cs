@@ -198,6 +198,7 @@ namespace Application.Features.Courses.Editing
         public string Title { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
         public int MaxScore { get; set; }
+        public int? DueDays { get; set; }
     }
 
     public class AddAssignmentCommandHandler : CourseEditHandler<AddAssignmentCommand, Guid>
@@ -205,7 +206,7 @@ namespace Application.Features.Courses.Editing
         public AddAssignmentCommandHandler(IUnitOfWork unitOfWork, ICurrentUser currentUser) : base(unitOfWork, currentUser) { }
 
         protected override Guid Apply(Course course, AddAssignmentCommand c) =>
-            course.AppendAssignment(c.LessonID, c.Title, c.Description, c.MaxScore).AssignmentID;
+            course.AppendAssignment(c.LessonID, c.Title, c.Description, c.MaxScore, c.DueDays).AssignmentID;
     }
 
     public class UpdateAssignmentCommand : IRequest<Unit>, ICourseEdit
@@ -221,6 +222,7 @@ namespace Application.Features.Courses.Editing
         public string Title { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
         public int MaxScore { get; set; }
+        public int? DueDays { get; set; }
     }
 
     public class UpdateAssignmentCommandHandler : CourseEditHandler<UpdateAssignmentCommand, Unit>
@@ -229,7 +231,7 @@ namespace Application.Features.Courses.Editing
 
         protected override Unit Apply(Course course, UpdateAssignmentCommand c)
         {
-            course.ChangeAssignment(c.AssignmentID, c.Title, c.Description, c.MaxScore);
+            course.ChangeAssignment(c.AssignmentID, c.Title, c.Description, c.MaxScore, c.DueDays);
             return Unit.Value;
         }
     }
