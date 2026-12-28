@@ -22,6 +22,8 @@ x-api-environment: &api-environment
   Database__AutoMigrate: "false"
   # Study reminder e-mails to idle students; off until you turn them on
   Reminders__Enabled: ${REMINDERS_ENABLED:-false}
+  # Virus scan of submitted files: set ANTIVIRUS_HOST=clamav and start with --profile antivirus
+  AntiVirus__Host: ${ANTIVIRUS_HOST:-}
 
   ConnectionStrings__Default: "Host=db;Database=educationplatform;Username=educationplatform;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}"
   Redis__ConnectionString: "redis:6379,password=${REDIS_PASSWORD:?set REDIS_PASSWORD}"
@@ -120,6 +122,15 @@ services:
         limits:
           memory: 1g
 
+  # Optional (--profile antivirus). Keeps its signatures up to date itself; needs about 2-3 GB of memory.
+  clamav:
+    image: clamav/clamav:stable
+    profiles: [antivirus]
+    restart: unless-stopped
+    volumes:
+      - clamav_db:/var/lib/clamav
+    networks: [internal]
+
   # Daily pg_dump of the database plus a tarball of the uploaded files, kept BACKUP_KEEP_DAYS days in the `backups` volume.
   # The volume lives on the same host: copy it somewhere else too (see docs/operations.md "Sao lưu") or a lost disk loses the backups with it.
   backup:
@@ -176,5 +187,6 @@ volumes:
   pgdata:
   storage:
   backups:
+  clamav_db:
   caddy_data:
   caddy_config:

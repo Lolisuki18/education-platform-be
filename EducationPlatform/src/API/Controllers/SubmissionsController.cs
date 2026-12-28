@@ -2,6 +2,7 @@ using API.Models.Common;
 using Application.Features.Assignments;
 using Application.Results;
 using Asp.Versioning;
+using Domain.EnrollmentManagement.Aggregate;
 using Mediation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -62,6 +63,50 @@ namespace API.Controllers
             var result = await mediator.Send(
                 new GetCourseSubmissionsQuery { CourseID = courseId, UngradedOnly = ungradedOnly, PageIndex = pageIndex, PageSize = pageSize }, HttpContext.RequestAborted);
             return Ok(ApiResponse<PagedResult<TeacherSubmissionDTO>>.Success(result));
+        }
+
+        /// <summary>
+        /// Attaches one file (multipart, field <c>file</c>: PDF, PNG or JPEG, at most 5 MB) to an answer already sent, replacing
+        /// the earlier file. Not after grading.
+        /// </summary>
+        [Authorize(Roles = "Student")]
+        [HttpPut("enrollments/{enrollmentId:guid}/assignments/{assignmentId:guid}/submission/attachment")]
+        [RequestSizeLimit(AssignmentSubmission.MaxAttachmentBytes + 4096)]
+        public async Task<ActionResult<ApiResponse<SubmissionDTO>>> Attach(Guid enrollmentId, Guid assignmentId, IFormFile file)
+        {
+            if (file == null || file.Length > AssignmentSubmission.MaxAttachmentBytes)
+                throw new Application.Exceptions.BadRequestException($"Send a file of at most {AssignmentSubmission.MaxAttachmentBytes / 1024 / 1024} MB.");
+
+            using var content = new MemoryStream();
+            await file.CopyToAsync(content, HttpContext.RequestAborted);
+            var result = await mediator.Send(new AttachSubmissionFileCommand
+            {
+                EnrollmentID = enrollmentId,
+                AssignmentID = assignmentId,
+                FileName = file.FileName,
+                Data = content.ToArray()
+            }, HttpContext.RequestAborted);
+            return Ok(ApiResponse<SubmissionDTO>.Success(result));
+        }
+
+        /// <summary>The attached file, for the student who sent it and the teacher of the course.</summary>
+        [Authorize]
+        [HttpGet("submissions/{submissionId:guid}/attachment")]
+        public async Task<IActionResult> Download(Guid submissionId)
+        {
+            var file = await mediator.Send(new GetSubmissionFileQuery { SubmissionID = submissionId }, HttpContext.RequestAborted);
+            Response.Headers.CacheControl = "private, no-store";
+            return File(file.Data, file.ContentType, file.Name);
+        }
+
+        /// <summary>The marks of the whole class as a CSV file. Use <c>separator=;</c> if Excel shows everything in one column.</summary>
+        [Authorize(Roles = "Teacher")]
+        [HttpGet("courses/{courseId:guid}/grades/export")]
+        public async Task<IActionResult> ExportGrades(Guid courseId, [FromQuery] string separator = ",")
+        {
+            var csv = await mediator.Send(new ExportGradesQuery { CourseID = courseId, Separator = separator == ";" ? ';' : ',' }, HttpContext.RequestAborted);
+            Response.Headers.CacheControl = "private, no-store";
+            return File(csv, "text/csv; charset=utf-8", $"grades-{courseId}.csv");
         }
 
         /// <summary>The teacher marks a submission (0 to the assignment's maximum) and may leave feedback; the student is notified.</summary>

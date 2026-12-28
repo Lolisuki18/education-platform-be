@@ -117,6 +117,20 @@ Admin tạo mã (`POST /api/admin/coupons`) giảm theo số tiền cố định
 - **Mỗi học viên dùng một mã một lần**, dù mã còn lượt. Đơn đã huỷ không tính.
 - **Mã của giáo viên:** `GET` / `POST /api/teacher/coupons` (bắt buộc `courseID` là khóa của mình), `PUT /api/teacher/coupons/{id}/status` `{ "isActive" }`. Phần giảm **trừ vào phần của giáo viên**: nền tảng vẫn nhận 15% trên giá trước khi trừ mã này, nhưng không quá số tiền học viên trả. Ví dụ giá 10.000, mã 50%: học viên trả 5.000, nền tảng 1.500, giáo viên 3.500.
 
+## 📎 File đính kèm bài tập
+
+Học viên đính kèm **một file** vào câu trả lời, hoặc nộp chỉ file, không cần chữ (PDF, PNG hoặc JPEG, tối đa 5 MB): `PUT /api/enrollments/{enrollmentId}/assignments/{assignmentId}/submission/attachment` (multipart, trường `file`). Gửi lại là thay file cũ; đã chấm điểm thì không đổi được. Tải về ở `GET /api/submissions/{submissionId}/attachment`, chỉ học viên đó và giáo viên của khóa.
+
+Loại file được xác định theo nội dung, không theo đuôi. File nằm trong database (riêng tư, xóa cùng bài nộp) và **không** nằm trong file xuất dữ liệu cá nhân, chỉ có tên. Quét virus bằng ClamAV là **tùy chọn** (mặc định tắt): đặt `ANTIVIRUS_HOST=clamav` và `COMPOSE_PROFILES=antivirus` trong `.env.prod` (ngoài Docker: `AntiVirus__Host`, `AntiVirus__Port`). Khi đã bật mà ClamAV không trả lời thì upload bị từ chối. Chỉ file bài nộp được quét, các loại upload khác thì chưa.
+
+## ⏰ Hạn nộp bài
+
+Bài tập có thêm `dueDays` (1–365, để trống là không hạn) khi tạo hoặc sửa: số ngày **tính từ lúc học viên ghi danh**, vì mỗi người vào khóa một lúc. Nộp trễ vẫn được nhận; bài nộp trả về `dueAt` và `isLate`. Sửa lại hoặc đổi file sau hạn thì tính là trễ. Không có email nhắc hạn. Đổi hạn là đổi nội dung khóa (cần bản nháp); `PUT` bài tập mà không gửi `dueDays` sẽ bỏ hạn.
+
+## 📤 Xuất điểm cả lớp
+
+`GET /api/courses/{courseId}/grades/export` (giáo viên của khóa) trả về CSV mở được bằng Excel: mỗi bài nộp một dòng, học viên chưa nộp gì vẫn có một dòng. Mỗi dòng có số quiz đã trả lời đúng (`quiz_correct` / `quiz_total`; được làm lại, đúng một lần là tính), hạn nộp và cột `late`. Nếu Excel dồn hết vào một cột thì thêm `?separator=;`. Giờ nộp và giờ chấm là UTC. 
+
 ## 📥 Nhập câu hỏi từ file
 
 `POST /api/courses/{courseId}/lessons/{lessonId}/quizzes/import` (giáo viên của khóa, multipart, trường `file`): thêm nhiều quiz một lúc từ file CSV lưu dạng **CSV UTF-8**, ngăn cột bằng `,` hoặc `;`. Dòng đầu là tên cột; lựa chọn và đáp án ngăn nhau bằng `|`:
