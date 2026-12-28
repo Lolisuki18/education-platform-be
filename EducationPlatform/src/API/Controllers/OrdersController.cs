@@ -5,7 +5,6 @@ using Application.Features.Courses.Queries.GetCourseDetail;
 using Application.Features.Orders.Queries.GetMyCoupons;
 using Application.Features.Orders.Queries.GetOrders;
 using Application.Features.Orders.Commands.CreateOrder;
-using Application.Features.Orders.Commands.ProcessPayOSReturn;
 using Application.Features.Orders.Commands.ProcessPayOSWebhook;
 using Application.Options;
 using API.Models.Orders;
@@ -115,21 +114,13 @@ namespace API.Controllers
             }, "Order created successfully"));
         }
 
-        /// <summary>Where PayOS sends the browser after the payment page. Verifies the signature, then redirects to the frontend.</summary>
+        /// <summary>Where PayOS sends the browser after paying. Unsigned, so it only picks the frontend page; the webhook marks orders paid.</summary>
         [AllowAnonymous]
         [HttpGet("return")]
-        public async Task<IActionResult> ReturnOrder([FromQuery] ProcessPayOSReturnCommand request)
+        public IActionResult ReturnOrder([FromQuery] string? status, [FromQuery] string? cancel)
         {
-            var result = await mediator.Send(request);
-
-            if (!result.IsSignatureValid)
-            {
-                return this.ErrorResponse(StatusCodes.Status400BadRequest, "Security verification failed. Invalid signature.");
-            }
-
-            return Redirect(result.IsSuccess
-                ? $"{FrontendUrl}/student?payment=success"
-                : $"{FrontendUrl}/student?payment=cancelled");
+            var paid = status == "PAID" && !string.Equals(cancel, "true", StringComparison.OrdinalIgnoreCase);
+            return Redirect($"{FrontendUrl}/student?payment={(paid ? "success" : "cancelled")}");
         }
 
         /// <summary>

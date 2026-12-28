@@ -20,7 +20,7 @@ Repository backend của **Education Platform**, nền tảng quản lý giáo d
 - **Quản lý học thuật:** Môn học (Subject) và hệ thống chấm điểm (Grading).
 - **Học tập:** nộp và chấm bài tập, chứng chỉ hoàn thành có mã kiểm tra công khai, thống kê học tập cho giáo viên.
 - **Media:** upload video theo chunk (có giới hạn kích thước/số chunk, gắn với người upload), lưu local hoặc Cloudinary. Video trên server **không công khai**: chỉ truy cập qua link có chữ ký và hạn dùng.
-- **Thanh toán:** tích hợp **PayOS**: webhook/redirect có xác thực chữ ký, xử lý idempotent, tự huỷ đơn hết hạn và hoàn lại coupon, đơn 0đ ghi danh ngay không qua PayOS; học viên xin hoàn tiền, admin duyệt (xem [Hoàn tiền](#-hoàn-tiền-cho-học-viên)).
+- **Thanh toán:** tích hợp **PayOS**: webhook có xác thực chữ ký (redirect chỉ chuyển trang, không ghi nhận thanh toán), xử lý idempotent, tự huỷ đơn hết hạn và hoàn lại coupon, đơn 0đ ghi danh ngay không qua PayOS; học viên xin hoàn tiền, admin duyệt (xem [Hoàn tiền](#-hoàn-tiền-cho-học-viên)).
 - **Bảo mật:** xác thực và phân quyền bằng **JWT**.
 - **Thông báo:** lưu DB, đẩy realtime qua **SignalR** (`/courseHub`) và gửi kèm email (Gmail SMTP, đi qua hàng đợi `OutboxEmails` có retry), dùng cho duyệt khóa học, khóa mới chờ duyệt, khiếu nại.
 - **Observability:** logging có cấu trúc (**Serilog**), correlation ID theo request, health check tách liveness (`/healthz`) và readiness (`/readiness`, kiểm tra DB và Redis nếu có cấu hình; Redis lỗi chỉ báo Degraded, không đưa instance ra khỏi vòng quay), trace/metric qua **OpenTelemetry (OTLP)** khi cấu hình.
@@ -227,7 +227,7 @@ Khi học viên chuyển sang bản mới của khóa, bài nộp đi theo sang 
 
 ### 📣 Thông báo của giáo viên & trả lời đánh giá
 
-- `POST /api/courses/{courseId}/announcements` `{ "title", "message" }` (giáo viên của khóa): thông báo cho mọi học viên của khóa (trong ứng dụng, và qua email khi `Notifications:EmailEnabled`). Cùng một tiêu đề không gửi lại trong 10 phút (409). Mọi thông báo của hệ thống (chấm bài, hoàn tiền, hỏi đáp...) cũng được gửi email theo cấu hình đó.
+- `POST /api/courses/{courseId}/announcements` `{ "title", "message" }` (giáo viên của khóa): thông báo cho mọi học viên của khóa (trong ứng dụng, và qua email khi `Notifications:EmailEnabled`). Mỗi khóa chỉ được thông báo một lần trong 10 phút, dù tiêu đề khác (409); người nhận được lưu và gửi theo lô (một lần lưu cho mỗi 500 học viên, email vào hộp thư đi bằng một lần lưu), không tốn một lượt DB cho mỗi học viên. Mọi thông báo của hệ thống (chấm bài, hoàn tiền, hỏi đáp...) cũng được gửi email theo cấu hình đó.
 - `PUT /api/courses/{courseId}/reviews/{reviewId}/reply` `{ "body" }` và `DELETE` cùng đường dẫn: giáo viên của khóa trả lời công khai một đánh giá (mỗi đánh giá một câu trả lời, gửi lại thì thay thế). Hiện ở `teacherReply`, `teacherRepliedAt` của danh sách đánh giá; học viên được thông báo.
 
 ### 🎟️ Mã giảm giá
@@ -240,7 +240,7 @@ Admin tạo mã (`POST /api/admin/coupons`) giảm theo số tiền cố định
 
 ### 🎓 Chứng chỉ hoàn thành
 
-`POST /api/enrollments/{id}/certificate` cấp chứng chỉ khi học viên hoàn thành khóa **và đã nộp bài cho mọi bài tập** của phiên bản mình học (chưa cần được chấm); 400 nếu chưa đủ; gọi lại trả đúng chứng chỉ đã cấp, kể cả khi khóa được thêm bài sau đó). `GET` cùng đường dẫn đọc lại. Ai cũng kiểm tra được một mã dạng `EP-7K3Q-XM29-HD4B` (60 bit ngẫu nhiên, không đoán được) qua `GET /api/certificates/{code}` (không cần đăng nhập): trả tên học viên, khóa học, giáo viên và ngày cấp, không trả gì thêm. `GET /api/certificates/{code}/document` (công khai, cùng rate limit) trả trang HTML khổ A4 ngang có mã QR trỏ về trang kiểm tra; người dùng chọn "In → Lưu thành PDF" của trình duyệt để có PDF (giữ nguyên tiếng Việt, server không cần font hay thư viện native; image chiseled không có fontconfig nên không dùng QuestPDF/Skia). Mọi chuỗi do người dùng nhập đều được HTML-encode và trang có CSP chặn script. Chưa có PDF dựng ở server.
+`POST /api/enrollments/{id}/certificate` cấp chứng chỉ khi học viên hoàn thành khóa **và đã nộp bài cho mọi bài tập** của phiên bản mình học (chưa cần được chấm); 400 nếu chưa đủ; gọi lại trả đúng chứng chỉ đã cấp, kể cả khi khóa được thêm bài sau đó). `GET` cùng đường dẫn đọc lại. Ai cũng kiểm tra được một mã dạng `EP-7K3Q-XM29-HD4B` (60 bit ngẫu nhiên, không đoán được) qua `GET /api/certificates/{code}` (không cần đăng nhập): trả tên học viên, khóa học, giáo viên và ngày cấp, không trả gì thêm. `GET /api/certificates/{code}/document` (công khai, cùng rate limit) trả trang HTML khổ A4 ngang có mã QR trỏ về trang kiểm tra (địa chỉ lấy từ `App:PublicApiUrl`, đã đặt sẵn trong `docker-compose.prod.yml` từ `API_DOMAIN`; chưa đặt thì dùng header `Host`, chỉ nên như vậy khi chạy local); người dùng chọn "In → Lưu thành PDF" của trình duyệt để có PDF (giữ nguyên tiếng Việt, server không cần font hay thư viện native; image chiseled không có fontconfig nên không dùng QuestPDF/Skia). Mọi chuỗi do người dùng nhập đều được HTML-encode và trang có CSP chặn script. Chưa có PDF dựng ở server.
 
 ### 💰 Hoàn tiền cho học viên
 
@@ -257,7 +257,7 @@ Mọi endpoint truy cập được qua `/api/...` (như trước đây, = v1), `
 | | v1 | v2 |
 |---|---|---|
 | Đơn hàng đã thanh toán | `status: "Pending"` (tên cũ, giữ để không phá client) | `status: "Paid"` |
-| Lỗi do controller tự trả (403 ở `/academic/grades`, 400 chữ ký PayOS return) | envelope `ApiResponse` (`isSuccess:false`) | RFC 9457 `application/problem+json`, giống mọi lỗi khác |
+| Lỗi do controller tự trả (403 ở `/academic/grades`) | envelope `ApiResponse` (`isSuccess:false`) | RFC 9457 `application/problem+json`, giống mọi lỗi khác |
 
 > `v1` trả `"Pending"` cho đơn **đã thanh toán** là chủ ý, không phải lỗi: tên trạng thái cũ này đã được client hiện có dựa vào, đổi thành `"Paid"` sẽ làm hỏng chúng. Client mới nên dùng v2.
 
@@ -460,7 +460,7 @@ Các mục dưới đây không phải hướng dẫn chuẩn mà là giới h�
 - Hỏi đáp: gửi câu hỏi/trả lời giới hạn 10 lần/phút mỗi người (policy `discussion`). Khi một yêu cầu hoàn tiền đang chờ duyệt, khóa đó không cấp được chứng chỉ; duyệt hoàn tiền chỉ xóa khóa khỏi tài khoản nếu học viên không còn đơn đã thanh toán nào khác cho khóa đó.
 - Doanh thu, thống kê tổng hợp và thống kê giáo viên đều loại các đơn `Refunded`; thống kê giáo viên có thêm `refundedOrders`, `refundedAmount`.
 - Hoàn tiền: bước trả tiền thật làm thủ công trên PayOS, hệ thống chỉ ghi lại; chưa có luồng tự động.
-- Các migration `AddAssignmentSubmissions`, `AddCertificates`, `AddRefundRequests`, `AddAssignmentLineage`, `AddLessonDiscussions`, `AddWishlist`, `AddReviewReply`, `AddCouponScopeAndQuestionModeration` mới chỉ chạy được trên DB của test, chưa áp lên DB thật.
+- Các migration `AddAssignmentSubmissions`, `AddCertificates`, `AddRefundRequests`, `AddAssignmentLineage`, `AddLessonDiscussions`, `AddWishlist`, `AddReviewReply`, `AddCouponScopeAndQuestionModeration`, `AddCourseLastAnnouncement`, `AddRefundStatusConcurrency` mới chỉ chạy được trên DB của test, chưa áp lên DB thật.
 - Chưa làm: chứng chỉ dạng PDF, giỏ hàng nhiều khóa, đăng nhập Google/2FA, chia doanh thu và rút tiền cho giáo viên, quét file mồ côi trên Cloudinary; chưa đo hiệu năng các truy vấn thống kê/bài nộp trên dữ liệu lớn.
 
 **Khi đọc số đo**

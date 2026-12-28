@@ -46,6 +46,8 @@ x-api-environment: &api-environment
   PayOS__ReturnUrl: https://${API_DOMAIN:?set API_DOMAIN}/api/orders/return
   PayOS__CancelUrl: ${FRONTEND_URL:?set FRONTEND_URL}/student?payment=cancelled
   PayOS__FrontendUrl: ${FRONTEND_URL}
+  # Printed in the QR code of certificates: the address anybody can check a certificate at
+  App__PublicApiUrl: https://${API_DOMAIN:?set API_DOMAIN}
 
   CorsSettings__AllowedOrigins__0: ${FRONTEND_URL}
 

@@ -17,9 +17,12 @@ namespace API.Controllers
     {
         private readonly IMediator mediator;
 
-        public CertificatesController(IMediator mediator)
+        private readonly IConfiguration configuration;
+
+        public CertificatesController(IMediator mediator, IConfiguration configuration)
         {
             this.mediator = mediator;
+            this.configuration = configuration;
         }
 
         /// <summary>Issues the certificate of a finished course (asking again returns the same one). 400 until the course is finished.</summary>
@@ -49,7 +52,11 @@ namespace API.Controllers
         public async Task<IActionResult> Document(string code)
         {
             var certificate = await mediator.Send(new VerifyCertificateQuery { Code = code }, HttpContext.RequestAborted);
-            var verifyUrl = $"{Request.Scheme}://{Request.Host}/api/certificates/{Uri.EscapeDataString(certificate.Code)}";
+            // The configured public address; the Host header is only trusted when none is set (local development)
+            var baseUrl = configuration["App:PublicApiUrl"]?.TrimEnd('/');
+            if (string.IsNullOrWhiteSpace(baseUrl))
+                baseUrl = $"{Request.Scheme}://{Request.Host}";
+            var verifyUrl = $"{baseUrl}/api/certificates/{Uri.EscapeDataString(certificate.Code)}";
 
             // Nothing on the page needs a script or an outside resource: say so, in case a name ever slipped through
             Response.Headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; img-src data:";

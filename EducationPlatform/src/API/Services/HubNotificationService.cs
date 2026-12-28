@@ -51,6 +51,55 @@ namespace API.Services
             return Task.CompletedTask;
         }
 
+        public Task SendManyAsync(IReadOnlyCollection<string> userIds, string title, string message, CancellationToken cancellationToken = default)
+        {
+            var ids = userIds.Select(u => Guid.TryParse(u, out var id) ? id : Guid.Empty).Where(id => id != Guid.Empty).Distinct().ToList();
+            if (ids.Count > 0)
+                _afterCommit.Enqueue(() => DeliverManyAsync(ids, title, message));
+            return Task.CompletedTask;
+        }
+
+        /// <summary>Hundreds at a time: one query for the people, one save for their notifications, one save for their e-mails.</summary>
+        private async Task DeliverManyAsync(List<Guid> userIds, string title, string message)
+        {
+            foreach (var batch in userIds.Chunk(500))
+            {
+                using var scope = _scopeFactory.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<EducationPlatformDBContext>();
+
+                var people = await db.Users.AsNoTracking()
+                    .Where(u => batch.Contains(u.UserID) && u.IsActive)
+                    .Select(u => new { u.UserID, u.Email })
+                    .ToListAsync();
+                if (people.Count == 0)
+                    continue;
+
+                var notifications = people.Select(p => new Notification(p.UserID, title, message)).ToList();
+                db.Notifications.AddRange(notifications);
+                await db.SaveChangesAsync();
+
+                for (var i = 0; i < people.Count; i++)
+                {
+                    var notification = notifications[i];
+                    await _hub.Clients.Group(CourseHub.UserGroup(people[i].UserID)).SendAsync("Notification", new
+                    {
+                        notification.NotificationID,
+                        notification.Title,
+                        notification.Message,
+                        notification.CreatedAt,
+                        IsRead = false
+                    });
+                }
+
+                if (_options.EmailEnabled)
+                {
+                    var emailService = scope.ServiceProvider.GetRequiredService<IEmailService>();
+                    var body = BuildEmailBody(notifications[0]);
+                    await emailService.SendEmailsAsync(people.Select(p => (p.Email, title, body)).ToList());
+                }
+            }
+        }
+
         private async Task DeliverAsync(Guid userId, string title, string message)
         {
             // A scope of its own: the request's DbContext is busy finishing the change that caused this
