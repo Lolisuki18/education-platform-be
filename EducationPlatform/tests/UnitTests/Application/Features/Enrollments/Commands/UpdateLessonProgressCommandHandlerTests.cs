@@ -129,7 +129,7 @@ namespace UnitTests.Application.Features.Enrollments.Commands
             result.Should().Be(Unit.Value);
 
             _mockUnitOfWork.Verify(u => u.BeginTransactionAsync(), Times.Once);
-            _mockEnrollmentRepository.Verify(r => r.UpsertLessonProgress(enrollmentId, chapterId, lessonId, true), Times.Once);
+            _mockEnrollmentRepository.Verify(r => r.UpsertLessonProgress(enrollmentId, chapterId, lessonId, true, null, It.IsAny<CancellationToken>()), Times.Once);
             _mockUnitOfWork.Verify(u => u.CommitAsync(studentId.ToString()), Times.Once);
         }
     }

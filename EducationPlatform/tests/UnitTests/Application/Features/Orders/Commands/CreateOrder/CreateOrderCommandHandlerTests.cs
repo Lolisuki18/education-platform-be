@@ -38,6 +38,9 @@ namespace UnitTests.Application.Features.Orders.Commands.CreateOrder
             _mockUnitOfWork = new Mock<IUnitOfWork>();
             _mockCourseRepository = new Mock<ICourseRepository>();
             _mockOrderRepository = new Mock<IOrderRepository>();
+            _mockOrderRepository
+                .Setup(r => r.GetUsedCouponIds(It.IsAny<Guid>(), It.IsAny<IEnumerable<Guid>>(), It.IsAny<System.Threading.CancellationToken>()))
+                .ReturnsAsync(new List<Guid>());
             _mockEnrollmentRepository = new Mock<IEnrollmentRepository>();
             _mockMapper = new Mock<IMapper>();
             _mockCurrentUser = new Mock<ICurrentUser>();

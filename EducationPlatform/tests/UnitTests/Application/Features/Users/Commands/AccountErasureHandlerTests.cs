@@ -27,6 +27,7 @@ namespace UnitTests.Application.Features.Users.Commands
         private readonly Mock<IAuditRepository> _audit = new();
         private readonly Mock<Domain.EnrollmentManagement.Aggregate.IAssignmentSubmissionRepository> _submissions = new();
         private readonly Mock<Domain.EnrollmentManagement.Aggregate.IWishlistRepository> _wishlist = new();
+        private readonly Mock<Domain.EnrollmentManagement.Aggregate.ILessonNoteRepository> _notes = new();
         private readonly Mock<Domain.DiscussionManagement.Aggregate.ILessonQuestionRepository> _questions = new();
         private readonly Mock<ICurrentUser> _currentUser = new();
         private readonly Mock<IUserActivityCache> _cache = new();
@@ -44,6 +45,7 @@ namespace UnitTests.Application.Features.Users.Commands
             _unitOfWork.Setup(u => u.GetRepository<IAuditRepository>()).Returns(_audit.Object);
             _unitOfWork.Setup(u => u.GetRepository<Domain.EnrollmentManagement.Aggregate.IAssignmentSubmissionRepository>()).Returns(_submissions.Object);
             _unitOfWork.Setup(u => u.GetRepository<Domain.EnrollmentManagement.Aggregate.IWishlistRepository>()).Returns(_wishlist.Object);
+            _unitOfWork.Setup(u => u.GetRepository<Domain.EnrollmentManagement.Aggregate.ILessonNoteRepository>()).Returns(_notes.Object);
             _unitOfWork.Setup(u => u.GetRepository<Domain.DiscussionManagement.Aggregate.ILessonQuestionRepository>()).Returns(_questions.Object);
 
             _deleteMine = new DeleteMyAccountCommandHandler(_unitOfWork.Object, _currentUser.Object, _cache.Object, _time);
