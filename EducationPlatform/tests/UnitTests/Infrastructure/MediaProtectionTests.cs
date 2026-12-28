@@ -74,6 +74,15 @@ namespace UnitTests.InfrastructureTests
             signer.IsValid("media/videos/lesson.mp4", expires, signature).Should().BeTrue();
         }
 
+        [Theory]
+        [InlineData("videos\\lesson.mp4")]
+        [InlineData("/videos\\lesson.mp4")]
+        public void ABackslash_DoesNotHideAProtectedVideo(string path)
+        {
+            HmacMediaUrlSigner.TryGetProtectedPath(path, out var normalized).Should().BeTrue();
+            normalized.Should().Be("videos/lesson.mp4");
+        }
+
         [Fact]
         public void ASignature_ShouldNotWorkForAnotherFile()
         {

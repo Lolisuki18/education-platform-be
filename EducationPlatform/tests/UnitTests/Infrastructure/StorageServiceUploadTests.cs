@@ -48,6 +48,22 @@ namespace UnitTests.InfrastructureTests
         }
 
         [Fact]
+        public async Task ReusingAnUploadId_DoesNotOverwriteTheEarlierVideo()
+        {
+            var service = CreateService();
+            var uploadId = Guid.NewGuid().ToString();
+
+            await service.SaveChunkAsync(Bytes(5), uploadId, 0, _teacher, CancellationToken.None);
+            var first = await service.CompleteUploadAsync(uploadId, "mp4", _teacher, CancellationToken.None);
+            var other = Guid.NewGuid();
+            await service.SaveChunkAsync(Bytes(9), uploadId, 0, other, CancellationToken.None);
+            var second = await service.CompleteUploadAsync(uploadId, "mp4", other, CancellationToken.None);
+
+            second.Should().NotBe(first);
+            new FileInfo(Path.Combine(_root, first)).Length.Should().Be(5);
+        }
+
+        [Fact]
         public async Task ChunkOfUnknownLength_ThatIsTooLarge_ShouldBeRejectedAndNotKept()
         {
             var service = CreateService(new UploadOptions { MaxChunkBytes = 100 });
@@ -116,8 +132,8 @@ namespace UnitTests.InfrastructureTests
             await service.SaveChunkAsync(Bytes(10), uploadId, 1, _teacher, CancellationToken.None);
             var path = await service.CompleteUploadAsync(uploadId, "mp4", _teacher, CancellationToken.None);
 
-            path.Should().Be($"videos/{uploadId}.mp4");
-            new FileInfo(Path.Combine(_root, "videos", $"{uploadId}.mp4")).Length.Should().Be(20);
+            path.Should().StartWith("videos/").And.EndWith(".mp4");
+            new FileInfo(Path.Combine(_root, path)).Length.Should().Be(20);
         }
 
         [Fact]

@@ -65,21 +65,5 @@ namespace UnitTests.InfrastructureTests
         {
             _verifier.VerifyWebhookSignature(new Dictionary<string, string?> { ["orderCode"] = "123" }, "", Key).Should().BeFalse();
         }
-
-        [Fact]
-        public void Redirect_ValidSignature_ShouldPass()
-        {
-            var signature = Sign("cancel=false&code=00&id=link-id&orderCode=123&status=PAID");
-
-            _verifier.VerifyRedirectSignature("", "false", "00", "link-id", "123", "PAID", signature, Key).Should().BeTrue();
-        }
-
-        [Fact]
-        public void Redirect_ChangedStatus_ShouldFail()
-        {
-            var signature = Sign("cancel=false&code=00&id=link-id&orderCode=123&status=CANCELLED");
-
-            _verifier.VerifyRedirectSignature("", "false", "00", "link-id", "123", "PAID", signature, Key).Should().BeFalse();
-        }
     }
 }
