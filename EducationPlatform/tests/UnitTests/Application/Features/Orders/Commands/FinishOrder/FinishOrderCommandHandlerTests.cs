@@ -97,6 +97,19 @@ namespace UnitTests.Application.Features.Orders.Commands.FinishOrder
         }
 
         [Fact]
+        public async Task Handle_ConcurrentChange_ShouldFailSoTheGatewayRetries()
+        {
+            var order = new Order(Guid.NewGuid(), Commission.Create(0.15m, 100m), Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow);
+            _mockOrderRepository.Setup(r => r.GetOrderByOrderCode(order.OrderCode)).ReturnsAsync(order);
+            _mockUnitOfWork.Setup(u => u.CommitAsync(It.IsAny<string?>()))
+                .ThrowsAsync(new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException());
+
+            Func<Task> act = () => _handler.Handle(new FinishOrderCommand { OrderCode = order.OrderCode }, CancellationToken.None);
+
+            await act.Should().ThrowAsync<Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException>();
+        }
+
+        [Fact]
         public async Task Handle_OrderAlreadyPaid_ShouldBeIdempotent()
         {
             var order = new Order(Guid.NewGuid(), Commission.Create(0.15m, 100m), Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow);

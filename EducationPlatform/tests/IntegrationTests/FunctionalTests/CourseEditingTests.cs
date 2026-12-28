@@ -12,6 +12,7 @@ using Domain.CourseManagement.Entity;
 using Domain.CourseManagement.Enum;
 using Domain.EnrollmentManagement.Aggregate;
 using Domain.IdentityManagement.Aggregate;
+using Domain.IdentityManagement.Enum;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -329,6 +330,30 @@ namespace IntegrationTests.FunctionalTests
             var response = await teacher.PostAsJsonAsync($"/api/courses/{courseId}/chapters", new { Title = "Late" });
 
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
+
+        [Fact]
+        public async Task AnotherTeachersVideo_CannotBeAttached()
+        {
+            var (teacher, courseId, _, _, _, draftChapter, _) = await StartDraftAsync();
+            var video = $"videos/{Guid.NewGuid()}.mp4";
+            await ExecuteDbContextAsync(async db =>
+            {
+                var owner = new User(Guid.NewGuid(), "owner@example.com", "Password123!", "0911222333", "Owner", null, Role.Teacher, DateTime.UtcNow);
+                var grade = await db.Set<Grade>().FirstAsync();
+                var subject = await db.Set<Subject>().FirstAsync();
+                var course = new Course(Guid.NewGuid(), "Theirs", "About", 10000m, "t.jpg", "theirs-" + Guid.NewGuid().ToString("N")[..6],
+                    "none", "learn", owner.UserID, grade.GradeID, subject.SubjectID, DateTime.UtcNow);
+                course.AddChapter("Chapter", "Basics", 1).AddLesson("Lesson", "Know it", "Intro", video);
+                db.Set<User>().Add(owner);
+                db.Set<Course>().Add(course);
+                await db.SaveChangesAsync();
+            });
+
+            var response = await teacher.PostAsJsonAsync($"/api/courses/{courseId}/chapters/{draftChapter}/lessons",
+                new { Title = "Copy", Objectives = "o", Description = "d", VideoUrl = "/media/" + video.ToUpperInvariant().Replace("VIDEOS", "videos") });
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden, await response.Content.ReadAsStringAsync());
         }
 
         [Fact]

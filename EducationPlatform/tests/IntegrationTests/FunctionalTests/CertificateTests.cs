@@ -11,7 +11,9 @@ using Domain.EnrollmentManagement.Aggregate;
 using Domain.EnrollmentManagement.Entity;
 using Domain.IdentityManagement.Aggregate;
 using FluentAssertions;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Xunit;
 
 namespace IntegrationTests.FunctionalTests
@@ -110,6 +112,12 @@ namespace IntegrationTests.FunctionalTests
             var html = await page.Content.ReadAsStringAsync();
             html.Should().Contain("Student User").And.Contain(code).And.Contain("<svg").And.Contain("&lt;script&gt;alert(1)&lt;/script&gt; Trần Văn");
             html.Should().NotContain("<script>alert");
+
+            // With a public address configured, that address (not the Host header of the request) goes into the QR code
+            using var configured = Factory.WithWebHostBuilder(b => b.ConfigureAppConfiguration((_, config) =>
+                config.AddInMemoryCollection(new Dictionary<string, string?> { { "App:PublicApiUrl", "https://api.example.org/" } })));
+            var withBase = await configured.CreateClient().GetStringAsync($"/api/certificates/{code}/document");
+            withBase.Should().Contain($"https://api.example.org/api/certificates/{code}").And.NotContain("localhost/api/certificates");
 
             (await Factory.CreateClient().GetAsync("/api/certificates/EP-AAAA-AAAA-AAAA/document")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         }

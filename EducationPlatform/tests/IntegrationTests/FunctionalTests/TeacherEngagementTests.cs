@@ -135,6 +135,32 @@ namespace IntegrationTests.FunctionalTests
         // ---------------------------------------------------------------- announcements
 
         [Fact]
+        public async Task AnAnnouncement_ReachesAllStudentsInOneBatch_AndTheCourseCannotBeAnnouncedToTwiceInARow_WhateverTheTitle()
+        {
+            await AuthenticateAsync("second@example.com", "Password123!", "Second Student", "0966666666");
+            var s = await CreateCourseWithStudentAsync("student@example.com", "second@example.com");
+            var teacher = await CreateAuthenticatedClientAsync("teacher@example.com", "Password123!");
+            var url = $"/api/courses/{s.CourseId}/announcements";
+
+            var sent = await teacher.PostAsJsonAsync(url, new { Title = "First", Message = "hello all" });
+            (await sent.Content.ReadFromJsonAsync<API.Models.Common.ApiResponse<int>>())!.Data.Should().Be(2);
+            (await ExecuteDbContextAsync(db => db.Set<Notification>().CountAsync(n => n.Title.Contains("First")))).Should().Be(2);
+
+            // A different title does not get around the limit; once the gap has passed it works again
+            (await teacher.PostAsJsonAsync(url, new { Title = "Second", Message = "more" })).StatusCode.Should().Be(HttpStatusCode.Conflict);
+            await ExecuteDbContextAsync(async db =>
+            {
+                await db.Database.ExecuteSqlRawAsync("UPDATE \"Courses\" SET \"LastAnnouncementAt\" = now() - interval '11 minutes' WHERE \"CourseID\" = {0}", s.CourseId);
+                return 0;
+            });
+            (await teacher.PostAsJsonAsync(url, new { Title = "Second", Message = "more" })).StatusCode.Should().Be(HttpStatusCode.OK);
+
+            // Another teacher's course with the same name is not affected by this one
+            var other = await CreateCourseWithStudentAsync("student@example.com");
+            (await teacher.PostAsJsonAsync($"/api/courses/{other.CourseId}/announcements", new { Title = "First", Message = "hi" })).StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        [Fact]
         public async Task AnAnnouncement_ReachesEveryStudentOfTheCourse_ButNotSomeoneElsesCourse_AndNotTwiceInARow()
         {
             await AuthenticateAsync("second@example.com", "Password123!", "Second Student", "0966666666");
