@@ -82,6 +82,9 @@ namespace Infrastructure.Implementation
             return await context.Orders.FirstOrDefaultAsync(o => o.OrderCode == orderCode, cancellationToken);
         }
 
+        public Task<List<Order>> GetOrdersByOrderCode(long orderCode, CancellationToken cancellationToken = default) =>
+            context.Orders.Where(o => o.OrderCode == orderCode).ToListAsync(cancellationToken);
+
         public async Task<IEnumerable<Penalty>> GetPenalties(
             Guid? teacherId,
             CancellationToken cancellationToken = default)
@@ -133,6 +136,20 @@ namespace Infrastructure.Implementation
         {
             return await context.Coupons
                 .FirstOrDefaultAsync(c => c.CouponID == couponId, cancellationToken);
+        }
+
+        public async Task<List<Guid>> GetUsedCouponIds(Guid studentId, IEnumerable<Guid> couponIds, CancellationToken cancellationToken = default)
+        {
+            var ids = couponIds.Distinct().ToList();
+            if (ids.Count == 0)
+                return new List<Guid>();
+
+            var onOrders = await context.Orders.AsNoTracking()
+                .Where(o => o.StudentID == studentId && o.Status != OrderStatus.Cancelled && o.CouponIds.Any(c => ids.Contains(c)))
+                .Select(o => o.CouponIds)
+                .ToListAsync(cancellationToken);
+
+            return onOrders.SelectMany(c => c).Intersect(ids).ToList();
         }
 
         public async Task<List<Coupon>> GetCouponsByIds(

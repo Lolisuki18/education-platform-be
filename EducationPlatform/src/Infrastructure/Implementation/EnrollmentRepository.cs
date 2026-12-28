@@ -104,7 +104,7 @@ namespace Infrastructure.Implementation
                 .ToListAsync(cancellationToken);
         }
 
-        public async Task UpsertLessonProgress(Guid enrollmentId, Guid chapterId, Guid lessonId, bool isCompleted, CancellationToken cancellationToken = default)
+        public async Task UpsertLessonProgress(Guid enrollmentId, Guid chapterId, Guid lessonId, bool isCompleted, int? positionSeconds = null, CancellationToken cancellationToken = default)
         {
             var (enrollment, cp, structure) = await LoadProgressAsync(enrollmentId, cancellationToken);
 
@@ -120,6 +120,10 @@ namespace Infrastructure.Implementation
             if (isCompleted && !lp.IsCompleted && structure.QuizCount(chapterId, lessonId) == 0)
                 lp.MarkCompleted();
 
+            if (positionSeconds.HasValue)
+                lp.WatchedUpTo(positionSeconds.Value);
+
+            enrollment.RecordActivity();
             Recalculate(enrollment, cp, structure);
         }
 
@@ -184,6 +188,7 @@ namespace Infrastructure.Implementation
             }
 
             qp.RegisterAttempt(isCorrect);
+            enrollment.RecordActivity();
 
             Recalculate(enrollment, cp, structure);
 

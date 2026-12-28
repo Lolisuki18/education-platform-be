@@ -149,6 +149,7 @@ namespace Infrastructure.Implementation
             "Password",
             "RefreshSession",
             "Notification",
+            "LessonNote",
             "AuditLog"
         };
 
@@ -164,13 +165,23 @@ namespace Infrastructure.Implementation
             "Bio"
         };
 
+        /// <summary>Written every few seconds while a video plays: a change to only these is not audited.</summary>
+        private static readonly HashSet<string> ActivityProperties = new(StringComparer.Ordinal)
+        {
+            "LastPositionSeconds",
+            "LastActivityAt",
+            "LastReminderAt"
+        };
+
         private async Task AddAuditLogsAsync(string? performedBy)
         {
             var entries = context.ChangeTracker.Entries()
                 .Where(e => (e.State == EntityState.Added ||
                              e.State == EntityState.Modified ||
                              e.State == EntityState.Deleted) &&
-                            !UnauditedEntities.Contains(e.Entity.GetType().Name))
+                            !UnauditedEntities.Contains(e.Entity.GetType().Name) &&
+                            !(e.State == EntityState.Modified &&
+                              e.Properties.Where(p => p.IsModified).All(p => ActivityProperties.Contains(p.Metadata.Name))))
                 .ToList();
 
             foreach (var entry in entries)
