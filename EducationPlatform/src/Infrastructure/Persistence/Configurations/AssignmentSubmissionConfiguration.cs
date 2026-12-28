@@ -15,6 +15,7 @@ namespace Infrastructure.Persistence.Configurations
             entity.Property(s => s.Content).IsRequired().HasMaxLength(AssignmentSubmission.MaxContentLength);
             entity.Property(s => s.Feedback).HasMaxLength(AssignmentSubmission.MaxFeedbackLength);
             entity.Ignore(s => s.IsGraded);
+            entity.Property(s => s.AttachmentName).HasMaxLength(AssignmentSubmission.MaxAttachmentNameLength);
 
             // One answer per student per assignment: sending again replaces it
             entity.HasIndex(s => new { s.EnrollmentID, s.AssignmentID }).IsUnique();

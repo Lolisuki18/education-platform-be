@@ -305,6 +305,9 @@ namespace Infrastructure.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<int?>("DueDays")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("LessonID")
                         .HasColumnType("uuid");
 
@@ -733,6 +736,10 @@ namespace Infrastructure.Migrations
                     b.Property<Guid>("AssignmentID")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AttachmentName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<string>("Content")
                         .IsRequired()
                         .HasMaxLength(10000)
@@ -890,6 +897,20 @@ namespace Infrastructure.Migrations
                     b.HasIndex("StudentID", "CourseID", "LessonKey");
 
                     b.ToTable("LessonNotes", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.EnrollmentManagement.Aggregate.SubmissionAttachment", b =>
+                {
+                    b.Property<Guid>("SubmissionID")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("SubmissionID");
+
+                    b.ToTable("SubmissionAttachments", (string)null);
                 });
 
             modelBuilder.Entity("Domain.EnrollmentManagement.Aggregate.WishlistItem", b =>
@@ -1867,6 +1888,15 @@ namespace Infrastructure.Migrations
                     b.HasOne("Domain.IdentityManagement.Aggregate.User", null)
                         .WithMany()
                         .HasForeignKey("StudentID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Domain.EnrollmentManagement.Aggregate.SubmissionAttachment", b =>
+                {
+                    b.HasOne("Domain.EnrollmentManagement.Aggregate.AssignmentSubmission", null)
+                        .WithOne()
+                        .HasForeignKey("Domain.EnrollmentManagement.Aggregate.SubmissionAttachment", "SubmissionID")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

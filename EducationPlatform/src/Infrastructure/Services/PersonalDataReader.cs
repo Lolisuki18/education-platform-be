@@ -118,6 +118,7 @@ namespace Infrastructure.Services
                 .OrderByDescending(s => s.SubmittedAt)
                 .Select(s => new ExportedAssignmentSubmission
                 {
+                    AttachmentName = s.AttachmentName,
                     AssignmentTitle = _db.Assignments.Where(a => a.AssignmentID == s.AssignmentID).Select(a => a.Title).FirstOrDefault() ?? string.Empty,
                     Content = s.Content,
                     SubmittedAt = s.SubmittedAt,
