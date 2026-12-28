@@ -53,6 +53,7 @@ namespace Infrastructure.Persistence
         // Payment Management
         // ====================
         public DbSet<Coupon> Coupons => Set<Coupon>();
+        public DbSet<Bundle> Bundles => Set<Bundle>();
         public DbSet<Order> Orders => Set<Order>();
         public DbSet<DuplicatePayment> DuplicatePayments => Set<DuplicatePayment>();
         public DbSet<RefundRequest> RefundRequests => Set<RefundRequest>();
@@ -69,6 +70,7 @@ namespace Infrastructure.Persistence
         public DbSet<AssignmentSubmission> AssignmentSubmissions => Set<AssignmentSubmission>();
         public DbSet<Certificate> Certificates => Set<Certificate>();
         public DbSet<WishlistItem> WishlistItems => Set<WishlistItem>();
+        public DbSet<LessonNote> LessonNotes => Set<LessonNote>();
         public DbSet<Domain.DiscussionManagement.Aggregate.LessonQuestion> LessonQuestions => Set<Domain.DiscussionManagement.Aggregate.LessonQuestion>();
         public DbSet<Domain.DiscussionManagement.Aggregate.QuestionAnswer> QuestionAnswers => Set<Domain.DiscussionManagement.Aggregate.QuestionAnswer>();
 

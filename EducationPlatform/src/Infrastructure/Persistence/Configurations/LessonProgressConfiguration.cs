@@ -14,6 +14,7 @@ namespace Infrastructure.Persistence.Configurations
 
             entity.Property(lp => lp.IsCompleted).IsRequired();
             entity.Property(lp => lp.CompletedAt);
+            entity.Property(lp => lp.LastPositionSeconds).IsRequired();
             entity.Property(lp => lp.ChapterProgressID).IsRequired();
             entity.Property(lp => lp.LessonID).IsRequired();
 

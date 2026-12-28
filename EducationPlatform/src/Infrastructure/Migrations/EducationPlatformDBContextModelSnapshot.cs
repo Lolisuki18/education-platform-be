@@ -514,6 +514,9 @@ namespace Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<bool>("IsPreview")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Objectives")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -824,6 +827,12 @@ namespace Infrastructure.Migrations
                     b.Property<DateTime>("EnrolledAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("LastActivityAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastReminderAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -844,6 +853,43 @@ namespace Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("Enrollments");
+                });
+
+            modelBuilder.Entity("Domain.EnrollmentManagement.Aggregate.LessonNote", b =>
+                {
+                    b.Property<Guid>("NoteID")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("AtSecond")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid>("CourseID")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("LessonKey")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("StudentID")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("NoteID");
+
+                    b.HasIndex("CourseID");
+
+                    b.HasIndex("StudentID", "CourseID", "LessonKey");
+
+                    b.ToTable("LessonNotes", (string)null);
                 });
 
             modelBuilder.Entity("Domain.EnrollmentManagement.Aggregate.WishlistItem", b =>
@@ -941,6 +987,9 @@ namespace Infrastructure.Migrations
 
                     b.Property<bool>("IsCompleted")
                         .HasColumnType("boolean");
+
+                    b.Property<int>("LastPositionSeconds")
+                        .HasColumnType("integer");
 
                     b.Property<Guid>("LessonID")
                         .HasColumnType("uuid");
@@ -1042,6 +1091,9 @@ namespace Infrastructure.Migrations
                     b.Property<int>("Role")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("StudyRemindersOff")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime?>("TokensValidFrom")
                         .HasColumnType("timestamp with time zone");
 
@@ -1122,6 +1174,40 @@ namespace Infrastructure.Migrations
                     b.HasIndex("UserID", "ReadAt");
 
                     b.ToTable("Notifications");
+                });
+
+            modelBuilder.Entity("Domain.OrderManagement.Aggregate.Bundle", b =>
+                {
+                    b.Property<Guid>("BundleID")
+                        .HasColumnType("uuid");
+
+                    b.PrimitiveCollection<List<Guid>>("CourseIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid>("TeacherID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("BundleID");
+
+                    b.HasIndex("TeacherID");
+
+                    b.ToTable("Bundles", (string)null);
                 });
 
             modelBuilder.Entity("Domain.OrderManagement.Aggregate.Coupon", b =>
@@ -1259,6 +1345,9 @@ namespace Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("BundleID")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("CheckoutUrl")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
@@ -1298,6 +1387,8 @@ namespace Infrastructure.Migrations
                         .HasColumnType("numeric(18,2)");
 
                     b.HasKey("OrderID");
+
+                    b.HasIndex("BundleID");
 
                     b.HasIndex("CourseID");
 
@@ -1765,6 +1856,21 @@ namespace Infrastructure.Migrations
                     b.Navigation("Course");
                 });
 
+            modelBuilder.Entity("Domain.EnrollmentManagement.Aggregate.LessonNote", b =>
+                {
+                    b.HasOne("Domain.CourseManagement.Aggregate.Course", null)
+                        .WithMany()
+                        .HasForeignKey("CourseID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.IdentityManagement.Aggregate.User", null)
+                        .WithMany()
+                        .HasForeignKey("StudentID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Domain.EnrollmentManagement.Aggregate.WishlistItem", b =>
                 {
                     b.HasOne("Domain.CourseManagement.Aggregate.Course", null)
@@ -1883,6 +1989,15 @@ namespace Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Domain.OrderManagement.Aggregate.Bundle", b =>
+                {
+                    b.HasOne("Domain.IdentityManagement.Aggregate.User", null)
+                        .WithMany()
+                        .HasForeignKey("TeacherID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Domain.OrderManagement.Aggregate.Coupon", b =>
                 {
                     b.HasOne("Domain.CourseManagement.Aggregate.Course", null)
@@ -1925,6 +2040,11 @@ namespace Infrastructure.Migrations
 
             modelBuilder.Entity("Domain.OrderManagement.Aggregate.Order", b =>
                 {
+                    b.HasOne("Domain.OrderManagement.Aggregate.Bundle", null)
+                        .WithMany()
+                        .HasForeignKey("BundleID")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Domain.CourseManagement.Aggregate.Course", "Course")
                         .WithMany()
                         .HasForeignKey("CourseID")
