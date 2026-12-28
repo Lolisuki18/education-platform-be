@@ -816,6 +816,19 @@ namespace Infrastructure.Migrations
                     b.ToTable("Certificates");
                 });
 
+            modelBuilder.Entity("Domain.EnrollmentManagement.Aggregate.DeadlineReminder", b =>
+                {
+                    b.Property<Guid>("EnrollmentID")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AssignmentID")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("EnrollmentID", "AssignmentID");
+
+                    b.ToTable("DeadlineReminders", (string)null);
+                });
+
             modelBuilder.Entity("Domain.EnrollmentManagement.Aggregate.Enrollment", b =>
                 {
                     b.Property<Guid>("EnrollmentID")
@@ -1857,6 +1870,15 @@ namespace Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("StudentID")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Domain.EnrollmentManagement.Aggregate.DeadlineReminder", b =>
+                {
+                    b.HasOne("Domain.EnrollmentManagement.Aggregate.Enrollment", null)
+                        .WithMany()
+                        .HasForeignKey("EnrollmentID")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

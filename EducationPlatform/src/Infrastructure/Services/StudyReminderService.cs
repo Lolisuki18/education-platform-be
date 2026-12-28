@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace Infrastructure.Services
 {
     /// <summary>
-    /// Sends the study reminders once a day, on one instance at a time. Off unless Reminders:Enabled is true: it mails real
+    /// Sends the study and deadline reminders once a day, on one instance at a time. Off unless Reminders:Enabled is true: it mails real
     /// people, so the operator decides.
     /// </summary>
     public class StudyReminderService : BackgroundService
@@ -69,6 +69,17 @@ namespace Infrastructure.Services
 
             if (total > 0)
                 _logger.LogInformation("Sent {Count} study reminders.", total);
+
+            var deadlines = 0;
+            do
+            {
+                using var scope = _scopeFactory.CreateScope();
+                sent = await scope.ServiceProvider.GetRequiredService<ISender>().Send(new SendDeadlineRemindersCommand(), ct);
+                deadlines += sent;
+            } while (sent > 0 && !ct.IsCancellationRequested);
+
+            if (deadlines > 0)
+                _logger.LogInformation("Sent {Count} deadline reminders.", deadlines);
         }
     }
 }
