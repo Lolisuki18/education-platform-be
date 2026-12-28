@@ -216,6 +216,9 @@ namespace Infrastructure.Migrations
                     b.Property<Guid>("GradeID")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("LastAnnouncementAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("LearningOutcomes")
                         .IsRequired()
                         .HasMaxLength(4000)
@@ -1378,6 +1381,7 @@ namespace Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<int>("Status")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer");
 
                     b.Property<Guid>("StudentID")
