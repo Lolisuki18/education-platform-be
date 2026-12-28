@@ -125,7 +125,7 @@ Loại file được xác định theo nội dung, không theo đuôi. File nằ
 
 ## ⏰ Hạn nộp bài
 
-Bài tập có thêm `dueDays` (1–365, để trống là không hạn) khi tạo hoặc sửa: số ngày **tính từ lúc học viên ghi danh**, vì mỗi người vào khóa một lúc. Nộp trễ vẫn được nhận; bài nộp trả về `dueAt` và `isLate`. Sửa lại hoặc đổi file sau hạn thì tính là trễ. Không có email nhắc hạn. Đổi hạn là đổi nội dung khóa (cần bản nháp); `PUT` bài tập mà không gửi `dueDays` sẽ bỏ hạn.
+Bài tập có thêm `dueDays` (1–365, để trống là không hạn) khi tạo hoặc sửa: số ngày **tính từ lúc học viên ghi danh**, vì mỗi người vào khóa một lúc. Nộp trễ vẫn được nhận; bài nộp trả về `dueAt` và `isLate`. Sửa lại hoặc đổi file sau hạn thì tính là trễ. Khi `Reminders:Enabled=true`, học viên chưa nộp được nhắc **một lần** khi còn dưới 2 ngày (thông báo trong app, kèm email); tắt nhắc học thì cũng tắt nhắc hạn. Đổi hạn là đổi nội dung khóa (cần bản nháp); `PUT` bài tập mà không gửi `dueDays` sẽ bỏ hạn.
 
 ## 📤 Xuất điểm cả lớp
 

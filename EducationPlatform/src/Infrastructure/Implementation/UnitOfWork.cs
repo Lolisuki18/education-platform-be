@@ -151,6 +151,7 @@ namespace Infrastructure.Implementation
             "Notification",
             "LessonNote",
             "SubmissionAttachment",
+            "DeadlineReminder",
             "AuditLog"
         };
 

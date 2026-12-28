@@ -26,6 +26,7 @@ namespace Application.Interface
         DbSet<Assignment> Assignments { get; }
         DbSet<AssignmentSubmission> AssignmentSubmissions { get; }
         DbSet<SubmissionAttachment> SubmissionAttachments { get; }
+        DbSet<DeadlineReminder> DeadlineReminders { get; }
         DbSet<Certificate> Certificates { get; }
         DbSet<Domain.NotificationManagement.Aggregate.Notification> Notifications { get; }
         DbSet<WishlistItem> WishlistItems { get; }
