@@ -65,6 +65,8 @@ namespace Application.Features.Users.Commands
                 .DeleteAllForStudentAsync(user.UserID, cancellationToken);
             await unitOfWork.GetRepository<Domain.EnrollmentManagement.Aggregate.IWishlistRepository>()
                 .DeleteAllForStudentAsync(user.UserID, cancellationToken);
+            await unitOfWork.GetRepository<Domain.EnrollmentManagement.Aggregate.ILessonNoteRepository>()
+                .DeleteAllForStudentAsync(user.UserID, cancellationToken);
             await unitOfWork.GetRepository<Domain.DiscussionManagement.Aggregate.ILessonQuestionRepository>()
                 .DeleteAllForStudentAsync(user.UserID, cancellationToken);
         }

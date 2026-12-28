@@ -24,6 +24,9 @@ namespace Application.Features.Refunds
         public Guid StudentID { get; set; }
         public string StudentName { get; set; } = string.Empty;
         public decimal Amount { get; set; }
+
+        /// <summary>Set for a course bought in a bundle: the requests of one purchase are decided together.</summary>
+        public Guid? BundleID { get; set; }
         public string Reason { get; set; } = string.Empty;
         public RefundStatus Status { get; set; }
         public DateTime RequestedAt { get; set; }
@@ -44,6 +47,7 @@ namespace Application.Features.Refunds
                 StudentID = r.StudentID,
                 StudentName = r.Student.Name,
                 Amount = r.Amount,
+                BundleID = r.Order.BundleID,
                 Reason = r.Reason,
                 Status = r.Status,
                 RequestedAt = r.RequestedAt,
@@ -95,7 +99,7 @@ namespace Application.Features.Refunds
 
             var order = await _db.Orders.AsNoTracking()
                 .Where(o => o.OrderID == request.OrderID)
-                .Select(o => new { o.StudentID, o.CourseID, o.Status, o.PaidAt, Amount = o.PlatformAmount + o.TeacherAmount })
+                .Select(o => new { o.StudentID, o.CourseID, o.Status, o.PaidAt, o.BundleID, o.OrderCode, Amount = o.PlatformAmount + o.TeacherAmount })
                 .FirstOrDefaultAsync(ct);
             // Somebody else's order does not exist for this student
             if (order == null || order.StudentID != studentId)
@@ -110,36 +114,54 @@ namespace Application.Features.Refunds
             if (order.PaidAt == null || now > order.PaidAt.Value.AddDays(_options.WindowDays))
                 throw new BadRequestException($"A refund can only be asked for within {_options.WindowDays} days of paying.");
 
-            var progress = await _db.Enrollments.AsNoTracking()
-                .Where(e => e.StudentID == studentId && e.CourseID == order.CourseID)
-                .Select(e => new
-                {
-                    Rate = e.CourseProgress.CompletionRate,
-                    HasCertificate = _db.Certificates.Any(c => c.EnrollmentID == e.EnrollmentID)
-                })
-                .FirstOrDefaultAsync(ct)
-                ?? throw new BadRequestException("You are not enrolled in this course.");
-            if (progress.HasCertificate || progress.Rate > _options.MaxCompletionPercent)
-                throw new BadRequestException($"A refund is only possible before you have finished more than {_options.MaxCompletionPercent:0.##}% of the course.");
+            // A bundle goes back whole: every course of the purchase has to qualify, and each gets its own request
+            var parts = order.BundleID == null
+                ? new List<(Guid OrderID, Guid CourseID, decimal Amount)> { (request.OrderID, order.CourseID, order.Amount) }
+                : (await _db.Orders.AsNoTracking()
+                        .Where(o => o.OrderCode == order.OrderCode && o.StudentID == studentId && o.Status == OrderStatus.Paid)
+                        .Select(o => new { o.OrderID, o.CourseID, Amount = o.PlatformAmount + o.TeacherAmount })
+                        .ToListAsync(ct))
+                    .Select(o => (o.OrderID, o.CourseID, o.Amount)).ToList();
+
+            foreach (var part in parts)
+            {
+                var progress = await _db.Enrollments.AsNoTracking()
+                    .Where(e => e.StudentID == studentId && e.CourseID == part.CourseID)
+                    .Select(e => new
+                    {
+                        Rate = e.CourseProgress.CompletionRate,
+                        HasCertificate = _db.Certificates.Any(c => c.EnrollmentID == e.EnrollmentID)
+                    })
+                    .FirstOrDefaultAsync(ct)
+                    ?? throw new BadRequestException("You are not enrolled in this course.");
+                if (progress.HasCertificate || progress.Rate > _options.MaxCompletionPercent)
+                    throw new BadRequestException($"A refund is only possible before you have finished more than {_options.MaxCompletionPercent:0.##}% of the course.");
+            }
 
             var repository = _unitOfWork.GetRepository<IRefundRequestRepository>();
-            if (await repository.ExistsForOrderAsync(request.OrderID, ct))
-                throw new ConflictException("A refund was already asked for this order.");
+            var requested = Guid.Empty;
+            foreach (var part in parts)
+            {
+                if (await repository.ExistsForOrderAsync(part.OrderID, ct))
+                    throw new ConflictException("A refund was already asked for this order.");
 
-            RefundRequest refund;
-            try
-            {
-                refund = new RefundRequest(request.OrderID, studentId, order.CourseID, order.Amount, request.Reason, now);
+                RefundRequest refund;
+                try
+                {
+                    refund = new RefundRequest(part.OrderID, studentId, part.CourseID, part.Amount, request.Reason, now);
+                }
+                catch (DomainException ex)
+                {
+                    throw new BadRequestException(ex.Message);
+                }
+                repository.Add(refund);
+                if (part.OrderID == request.OrderID)
+                    requested = refund.RefundRequestID;
             }
-            catch (DomainException ex)
-            {
-                throw new BadRequestException(ex.Message);
-            }
-            repository.Add(refund);
 
             await _unitOfWork.BeginTransactionAsync();
             await _unitOfWork.CommitAsync(studentId.ToString());
-            return refund.RefundRequestID;
+            return requested;
         }
     }
 
@@ -252,16 +274,30 @@ namespace Application.Features.Refunds
                 throw new AuthenticateException("User must be authenticated.");
             var adminId = _currentUser.Id.Value;
 
-            var refund = await _unitOfWork.GetRepository<IRefundRequestRepository>().GetByIdAsync(request.RefundRequestID, ct)
+            var refunds = _unitOfWork.GetRepository<IRefundRequestRepository>();
+            var refund = await refunds.GetByIdAsync(request.RefundRequestID, ct)
                 ?? throw new NotFoundException("Refund request not found.");
+
+            // The requests of one bundle purchase are decided together, whichever of them the administrator picked
+            var all = new List<RefundRequest> { refund };
+            var siblingIds = await _db.RefundRequests.AsNoTracking()
+                .Where(x => x.RefundRequestID != refund.RefundRequestID && _db.Orders.Any(o => o.OrderID == x.OrderID && o.BundleID != null
+                    && _db.Orders.Any(mine => mine.OrderID == refund.OrderID && mine.OrderCode == o.OrderCode)))
+                .Select(x => x.RefundRequestID)
+                .ToListAsync(ct);
+            foreach (var id in siblingIds)
+                all.Add(await refunds.GetByIdAsync(id, ct) ?? throw new NotFoundException("Refund request not found."));
 
             try
             {
                 var now = _time.GetUtcNow().UtcDateTime;
-                if (request.Approve)
-                    refund.Approve(adminId, request.Note, now);
-                else
-                    refund.Reject(adminId, request.Note, now);
+                foreach (var item in all)
+                {
+                    if (request.Approve)
+                        item.Approve(adminId, request.Note, now);
+                    else
+                        item.Reject(adminId, request.Note, now);
+                }
             }
             catch (DomainException ex)
             {
@@ -269,22 +305,23 @@ namespace Application.Features.Refunds
                 throw new ConflictException(ex.Message);
             }
 
-            var courseTitle = await _db.Courses.AsNoTracking().Where(c => c.CourseID == refund.CourseID).Select(c => c.Title).FirstOrDefaultAsync(ct) ?? string.Empty;
+            var courseIds = all.Select(x => x.CourseID).ToList();
+            var courseTitle = string.Join(", ", await _db.Courses.AsNoTracking().Where(c => courseIds.Contains(c.CourseID)).Select(c => c.Title).ToListAsync(ct));
 
-            if (request.Approve)
+            foreach (var item in request.Approve ? all : new List<RefundRequest>())
             {
-                var order = await _unitOfWork.GetRepository<IOrderRepository>().GetByIdAsync(refund.OrderID, ct)
+                var order = await _unitOfWork.GetRepository<IOrderRepository>().GetByIdAsync(item.OrderID, ct)
                     ?? throw new NotFoundException("The order of this refund was not found.");
                 order.Refund();
 
                 // The course goes back: its progress, answers and certificate go with the enrollment, and the student can buy it again
                 var enrollmentId = await _db.Enrollments.AsNoTracking()
-                    .Where(e => e.StudentID == refund.StudentID && e.CourseID == refund.CourseID)
+                    .Where(e => e.StudentID == item.StudentID && e.CourseID == item.CourseID)
                     .Select(e => (Guid?)e.EnrollmentID)
                     .FirstOrDefaultAsync(ct);
                 // Another paid order for the same course (bought again) still entitles the student to it
-                var paidElsewhere = await _db.Orders.AsNoTracking().AnyAsync(o => o.OrderID != refund.OrderID
-                    && o.StudentID == refund.StudentID && o.CourseID == refund.CourseID && o.Status == OrderStatus.Paid, ct);
+                var paidElsewhere = await _db.Orders.AsNoTracking().AnyAsync(o => o.OrderID != item.OrderID
+                    && o.StudentID == item.StudentID && o.CourseID == item.CourseID && o.Status == OrderStatus.Paid, ct);
                 if (enrollmentId.HasValue && !paidElsewhere)
                     _unitOfWork.GetRepository<IEnrollmentRepository>().Delete(enrollmentId.Value);
             }

@@ -7,6 +7,7 @@ using Application.Common;
 using Application.Exceptions;
 using Domain.CourseManagement.Aggregate;
 using Domain.OrderManagement.Aggregate;
+using Domain.OrderManagement.Enum;
 using Domain.OrderManagement.ValueObject;
 using Application.Interface;
 using Domain.EnrollmentManagement.Aggregate;
@@ -74,6 +75,9 @@ namespace Application.Features.Orders.Commands.CreateOrder
             var awaiting = await orderRepository.GetAwaitingPaymentOrder(studentId, request.CourseID, cancellationToken);
             if (awaiting != null)
             {
+                if (awaiting.BundleID != null && awaiting.IsAwaitingPayment(DateTime.UtcNow))
+                    throw new ConflictException("This course is in a bundle awaiting payment. Pay it, or try again once it expires.");
+
                 if (awaiting.IsAwaitingPayment(DateTime.UtcNow) && !string.IsNullOrEmpty(awaiting.CheckoutUrl))
                     return _mapper.Map<OrderDTO>(awaiting);
 
@@ -88,16 +92,24 @@ namespace Application.Features.Orders.Commands.CreateOrder
                     && (!c.CourseID.HasValue || c.CourseID.Value == request.CourseID))
                 .ToList();
 
+            // A coupon works once per student, however many uses it has in total
+            var used = await orderRepository.GetUsedCouponIds(studentId, validCoupons.Select(c => c.CouponID), cancellationToken);
+            validCoupons.RemoveAll(c => used.Contains(c.CouponID));
+
             decimal totalDiscount = validCoupons.Sum(c => c.DiscountFor(course.Price.Amount));
 
             // Apply discount
             // Whole dong: PayOS takes no fractions, and the amount it reports back must equal the order total
             decimal finalPrice = Math.Round(Math.Max(0, course.Price.Amount - totalDiscount), 0, MidpointRounding.AwayFromZero);
 
-            // Apply domain - create commission from the price the student actually pays
+            // Apply domain - create commission from the price the student actually pays; what a teacher's coupon
+            // takes off comes out of the teacher's share only
+            var platformDiscount = validCoupons.Where(c => c.Type != CouponType.Teacher).Sum(c => c.DiscountFor(course.Price.Amount));
+            var priceWithoutTeacherCoupons = Math.Round(Math.Max(0, course.Price.Amount - platformDiscount), 0, MidpointRounding.AwayFromZero);
             var commission = Commission.Create(
                 Order.PLATFORM_COMMISSION_RATE,
-                finalPrice);
+                finalPrice,
+                Math.Max(0, priceWithoutTeacherCoupons - finalPrice));
 
             // Apply domain - create Order
             var order = new Order(

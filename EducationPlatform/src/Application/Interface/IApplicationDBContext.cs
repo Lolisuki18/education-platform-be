@@ -16,6 +16,8 @@ namespace Application.Interface
         DbSet<User> Users { get; }
         DbSet<Enrollment> Enrollments { get; }
         DbSet<Order> Orders { get; }
+        DbSet<Coupon> Coupons { get; }
+        DbSet<Bundle> Bundles { get; }
         DbSet<DuplicatePayment> DuplicatePayments { get; }
         DbSet<RefundRequest> RefundRequests { get; }
         DbSet<CourseReview> CourseReviews { get; }
@@ -26,6 +28,7 @@ namespace Application.Interface
         DbSet<Certificate> Certificates { get; }
         DbSet<Domain.NotificationManagement.Aggregate.Notification> Notifications { get; }
         DbSet<WishlistItem> WishlistItems { get; }
+        DbSet<LessonNote> LessonNotes { get; }
         DbSet<Domain.DiscussionManagement.Aggregate.LessonQuestion> LessonQuestions { get; }
         DbSet<Domain.DiscussionManagement.Aggregate.QuestionAnswer> QuestionAnswers { get; }
 

@@ -45,19 +45,26 @@ namespace Application.Features.Orders.Commands.FinishOrder
             if (order == null)
                 throw new NotFoundException($"Order with code: {request.OrderCode} not found.");
 
-            // Gateways retry and the browser redirect races the webhook: finishing twice must be harmless
-            if (order.IsPaid)
+            var orderRepository = _unitOfWork.GetRepository<IOrderRepository>();
+
+            // A bundle is several orders paid with one code
+            var orders = order.BundleID == null
+                ? new List<Order> { order }
+                : await orderRepository.GetOrdersByOrderCode(request.OrderCode, cancellationToken);
+
+            // Gateways retry and the browser redirect races the webhook: finishing twice must be harmless. A retry that
+            // arrives after a refund must not give the course back either
+            var unpaid = orders.Where(o => o.Status is OrderStatus.Created or OrderStatus.Cancelled).ToList();
+            if (unpaid.Count == 0)
             {
                 return _mapper.Map<OrderDTO>(order);
             }
 
-            if (request.PaidAmount.HasValue && request.PaidAmount.Value != (long)Math.Round(order.TotalAmount))
+            if (request.PaidAmount.HasValue && request.PaidAmount.Value != (long)Math.Round(orders.Sum(o => o.TotalAmount)))
             {
                 throw new BadRequestException(
                     $"Paid amount {request.PaidAmount.Value} does not match the total of order {request.OrderCode}.");
             }
-
-            var orderRepository = _unitOfWork.GetRepository<IOrderRepository>();
 
             if (order.Status == OrderStatus.Cancelled)
             {
@@ -84,15 +91,17 @@ namespace Application.Features.Orders.Commands.FinishOrder
             }
 
             // Apply domain: update order status and raise OrderPaidEvent
-            order.StudentPaid(null);
+            foreach (var part in unpaid)
+                part.StudentPaid(null);
 
             // Apply persistence. A concurrent change (expiry sweeper, another delivery) throws on purpose: PayOS gets a
             // failure and retries against the fresh order, instead of believing a payment was applied when it was not
             await _unitOfWork.BeginTransactionAsync();
-            await orderRepository.UpdateAsync(order.OrderID, order, cancellationToken);
+            foreach (var part in unpaid)
+                await orderRepository.UpdateAsync(part.OrderID, part, cancellationToken);
             await _unitOfWork.CommitAsync(order.StudentID.ToString());
 
-            PlatformMetrics.OrdersPaid.Add(1);
+            PlatformMetrics.OrdersPaid.Add(unpaid.Count);
 
             return _mapper.Map<OrderDTO>(order);
         }
