@@ -150,6 +150,7 @@ namespace Infrastructure.Implementation
             "RefreshSession",
             "Notification",
             "LessonNote",
+            "SubmissionAttachment",
             "AuditLog"
         };
 

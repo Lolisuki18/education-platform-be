@@ -74,6 +74,7 @@ namespace Infrastructure
             services.AddScoped<ICourseReviewRepository, CourseReviewRepository>();
             services.AddScoped<IEnrollmentRepository, EnrollmentRepository>();
             services.AddScoped<IAssignmentSubmissionRepository, AssignmentSubmissionRepository>();
+            services.AddSingleton<Application.Interface.IVirusScanner, Infrastructure.Services.ClamAvScanner>();
             services.AddScoped<ICertificateRepository, CertificateRepository>();
             services.AddScoped<IWishlistRepository, WishlistRepository>();
             services.AddScoped<ILessonNoteRepository, LessonNoteRepository>();
