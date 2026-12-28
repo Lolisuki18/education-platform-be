@@ -82,4 +82,9 @@ sha256-*
 .env
 
 .env.prod
-docs/
+# Notes in docs/ stay local; the pages the README links to are committed
+docs/*
+!docs/features.md
+!docs/configuration.md
+!docs/operations.md
+!docs/limitations.md

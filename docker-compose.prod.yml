@@ -119,7 +119,7 @@ services:
           memory: 1g
 
   # Daily pg_dump of the database plus a tarball of the uploaded files, kept BACKUP_KEEP_DAYS days in the `backups` volume.
-  # The volume lives on the same host: copy it somewhere else too (see README "Sao lưu") or a lost disk loses the backups with it.
+  # The volume lives on the same host: copy it somewhere else too (see docs/operations.md "Sao lưu") or a lost disk loses the backups with it.
   backup:
     image: postgres:16-alpine
     restart: unless-stopped
