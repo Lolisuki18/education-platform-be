@@ -260,11 +260,20 @@ namespace Domain.CourseManagement.Aggregate
             }
         }
 
-        public Lesson AppendLesson(Guid chapterId, string title, string objectives, string description, string videoUrl) =>
-            EditableChapter(chapterId).AddLesson(title, objectives, description, videoUrl);
+        public Lesson AppendLesson(Guid chapterId, string title, string objectives, string description, string videoUrl, bool isPreview = false)
+        {
+            var lesson = EditableChapter(chapterId).AddLesson(title, objectives, description, videoUrl);
+            lesson.SetPreview(isPreview);
+            return lesson;
+        }
 
-        public void ChangeLesson(Guid lessonId, string title, string objectives, string description, string videoUrl) =>
-            EditableLesson(lessonId).Update(title, objectives, description, videoUrl);
+        /// <summary><paramref name="isPreview"/> null keeps what the lesson has.</summary>
+        public void ChangeLesson(Guid lessonId, string title, string objectives, string description, string videoUrl, bool? isPreview = null)
+        {
+            var lesson = EditableLesson(lessonId);
+            lesson.Update(title, objectives, description, videoUrl);
+            lesson.SetPreview(isPreview ?? lesson.IsPreview);
+        }
 
         public void DropLesson(Guid lessonId)
         {

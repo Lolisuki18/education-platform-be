@@ -150,6 +150,7 @@ namespace Application.Results
         public bool IsViolated { get; set; }
         public string? AdminNote { get; set; }
         public Guid CourseID { get; set; }
+        public bool IsPreview { get; set; }
         public List<QuizDTO> Quizzes { get; set; } = new List<QuizDTO>();
         public List<AssignmentDTO> Assignments { get; set; } = new List<AssignmentDTO>();
         public List<MaterialDTO> Materials { get; set; } = new List<MaterialDTO>();

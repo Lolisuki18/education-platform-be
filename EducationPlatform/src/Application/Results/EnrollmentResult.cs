@@ -53,6 +53,7 @@ namespace Application.Results
         public Guid LessonProgressID { get; set; }
         public bool IsCompleted { get; set; }
         public DateTime? CompletedAt { get; set; }
+        public int LastPositionSeconds { get; set; }
         public Guid CourseProgressID { get; set; }
         public Guid LessonID { get; set; }
         public List<QuizProgressDTO> QuizProgresses { get; set; } = new List<QuizProgressDTO>();

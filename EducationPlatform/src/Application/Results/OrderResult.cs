@@ -15,6 +15,7 @@ namespace Application.Results
         public Guid StudentID { get; set; }
         public Guid CourseID { get; set; }
         public string? CheckoutUrl { get; set; }
+        public Guid? BundleID { get; set; }
     }
 }
 

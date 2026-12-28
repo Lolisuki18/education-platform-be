@@ -13,6 +13,7 @@ namespace Application.Results
         public List<ExportedAssignmentSubmission> AssignmentSubmissions { get; set; } = new();
         public List<ExportedCertificate> Certificates { get; set; } = new();
         public List<ExportedQuestion> Questions { get; set; } = new();
+        public List<ExportedNote> Notes { get; set; } = new();
         public List<ExportedRefundRequest> RefundRequests { get; set; } = new();
 
         /// <summary>Courses the person teaches (empty for students).</summary>
@@ -92,6 +93,14 @@ namespace Application.Results
         public string Body { get; set; } = string.Empty;
         public DateTime CreatedAt { get; set; }
         public List<string> RepliesByYou { get; set; } = new();
+    }
+
+    public class ExportedNote
+    {
+        public string CourseTitle { get; set; } = string.Empty;
+        public string Body { get; set; } = string.Empty;
+        public int? AtSecond { get; set; }
+        public DateTime CreatedAt { get; set; }
     }
 
     public class ExportedCertificate

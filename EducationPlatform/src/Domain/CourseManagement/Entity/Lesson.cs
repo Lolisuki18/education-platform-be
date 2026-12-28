@@ -22,6 +22,9 @@ namespace Domain.CourseManagement.Entity
         public string VideoUrl { get; private set; }
         public int Order { get; private set; }
 
+        /// <summary>Anybody, buyer or not, may watch this lesson's video.</summary>
+        public bool IsPreview { get; private set; }
+
         public Guid ChapterID { get; private set; }
 
         public IReadOnlyCollection<Quiz> Quizzes
@@ -114,6 +117,8 @@ namespace Domain.CourseManagement.Entity
 
         internal void SetOrder(int order) => Order = order;
 
+        internal void SetPreview(bool isPreview) => IsPreview = isPreview;
+
         public Quiz? FindQuiz(Guid quizId) => quizzes.FirstOrDefault(q => q.QuizID == quizId);
 
         public Material? FindMaterial(Guid materialId) => materials.FirstOrDefault(m => m.MaterialID == materialId);
@@ -129,7 +134,7 @@ namespace Domain.CourseManagement.Entity
         /// <summary>A copy for the chapter of a new version, with its quizzes, materials and assignments.</summary>
         internal Lesson CloneFor(Guid chapterId)
         {
-            var copy = new Lesson(Guid.NewGuid(), Title, Objectives, Description, VideoUrl, Order, chapterId) { SourceLessonID = SourceLessonID ?? LessonID };
+            var copy = new Lesson(Guid.NewGuid(), Title, Objectives, Description, VideoUrl, Order, chapterId) { SourceLessonID = SourceLessonID ?? LessonID, IsPreview = IsPreview };
             copy.quizzes.AddRange(quizzes.Select(q => q.CloneFor(copy.LessonID)));
             copy.materials.AddRange(materials.Select(m => m.CloneFor(copy.LessonID)));
             copy.assignments.AddRange(assignments.Select(a => a.CloneFor(copy.LessonID)));
