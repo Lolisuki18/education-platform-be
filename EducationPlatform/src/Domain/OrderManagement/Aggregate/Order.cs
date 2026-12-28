@@ -31,6 +31,9 @@ namespace Domain.OrderManagement.Aggregate
         /// <summary>Coupons consumed by this order, so they can be given back if it is never paid.</summary>
         public List<Guid> CouponIds { get; private set; } = new();
 
+        /// <summary>Set when the course was bought as part of a bundle; the orders of one purchase share their code.</summary>
+        public Guid? BundleID { get; private set; }
+
         public Guid StudentID { get; private set; }
         public Guid CourseID { get; private set; }
 
@@ -73,6 +76,16 @@ namespace Domain.OrderManagement.Aggregate
             StudentID = studentId;
             CourseID = courseId;
             CouponIds = couponIds?.Distinct().ToList() ?? new List<Guid>();
+        }
+
+        /// <summary>Makes this order one part of a bundle purchase. <paramref name="sharedCode"/> is null for the first part.</summary>
+        public void JoinBundle(Guid bundleId, long? sharedCode)
+        {
+            if (bundleId == Guid.Empty)
+                throw new DomainException("Bundle ID cannot be empty");
+
+            BundleID = bundleId;
+            OrderCode = sharedCode ?? OrderCode;
         }
 
         #region Methods

@@ -4,6 +4,8 @@ namespace Domain.OrderManagement.Enum
     public enum CouponType
     {
         Compensation = 1,
-        Marketing = 2
+        Marketing = 2,
+        /// <summary>Made by the teacher of a course for that course; the discount comes out of the teacher's share.</summary>
+        Teacher = 3
     }
 }

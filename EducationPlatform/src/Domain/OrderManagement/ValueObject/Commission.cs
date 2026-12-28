@@ -13,15 +13,16 @@ namespace Domain.OrderManagement.ValueObject
         public decimal TeacherAmount { get; }
         #endregion
 
-        private Commission(decimal rate, decimal total)
+        private Commission(decimal rate, decimal total, decimal teacherDiscount)
         {
             PlatformRate = rate;
-            PlatformAmount = total * rate;
+            // The platform takes its share of the price before the teacher's own discount, never more than what was paid
+            PlatformAmount = Math.Min(total, (total + teacherDiscount) * rate);
             TeacherAmount = total - PlatformAmount;
         }
 
         #region Methods
-        public static Commission Create(decimal rate, decimal total)
+        public static Commission Create(decimal rate, decimal total, decimal teacherDiscount = 0)
         {
             if (rate < 0 || rate > 1)
                 throw new DomainException(
@@ -32,7 +33,11 @@ namespace Domain.OrderManagement.ValueObject
                 throw new DomainException(
                     "Total amount cannot be negative");
 
-            return new Commission(rate, total);
+            if (teacherDiscount < 0)
+                throw new DomainException(
+                    "Teacher discount cannot be negative");
+
+            return new Commission(rate, total, teacherDiscount);
         }
         #endregion
     }

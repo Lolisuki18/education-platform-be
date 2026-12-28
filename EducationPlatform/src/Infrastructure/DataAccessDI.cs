@@ -76,11 +76,13 @@ namespace Infrastructure
             services.AddScoped<IAssignmentSubmissionRepository, AssignmentSubmissionRepository>();
             services.AddScoped<ICertificateRepository, CertificateRepository>();
             services.AddScoped<IWishlistRepository, WishlistRepository>();
+            services.AddScoped<ILessonNoteRepository, LessonNoteRepository>();
             services.AddScoped<Domain.DiscussionManagement.Aggregate.ILessonQuestionRepository, LessonQuestionRepository>();
             services.AddScoped<IGradeRepository, GradeRepository>();
             services.AddScoped<IOrderRepository, OrderRepository>();
             services.AddScoped<IDuplicatePaymentRepository, DuplicatePaymentRepository>();
             services.AddScoped<IRefundRequestRepository, RefundRequestRepository>();
+            services.AddScoped<Domain.OrderManagement.Aggregate.IBundleRepository, BundleRepository>();
             services.AddScoped<ICouponRepository, CouponRepository>();
             services.AddScoped<IPolicyRepository, PolicyRepository>();
             services.AddScoped<ISubjectRepository, SubjectRepository>();
@@ -143,6 +145,7 @@ namespace Infrastructure
             // when it starts, so configuration added after registration is honoured
             services.AddHostedService<Infrastructure.Services.DataRetentionService>();
             services.AddHostedService<Infrastructure.Services.ExpiredOrderCleanupService>();
+            services.AddHostedService<Infrastructure.Services.StudyReminderService>();
 
             return services;
         }

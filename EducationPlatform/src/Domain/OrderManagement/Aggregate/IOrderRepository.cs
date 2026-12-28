@@ -40,6 +40,12 @@ namespace Domain.OrderManagement.Aggregate
             CancellationToken cancellationToken = default);
 
         /// <summary>Loads (tracked) every coupon in one query.</summary>
+        /// <summary>Which of these coupons the student already has on an order that was not cancelled.</summary>
+        Task<List<Guid>> GetUsedCouponIds(Guid studentId, IEnumerable<Guid> couponIds, CancellationToken cancellationToken = default);
+
+        /// <summary>Every order paid with this code (several for a bundle), tracked.</summary>
+        Task<List<Order>> GetOrdersByOrderCode(long orderCode, CancellationToken cancellationToken = default);
+
         Task<List<Coupon>> GetCouponsByIds(
             IEnumerable<Guid> couponIds,
             CancellationToken cancellationToken = default);
