@@ -29,6 +29,9 @@ namespace Domain.CourseManagement.Aggregate
         public DateTime? RejectedAt { get; private set; }
         public string? AdminNote { get; private set; }
         public DateTime? PublishedAt { get; private set; }
+
+        /// <summary>When the teacher last announced something to the students of this course (limits how often they can).</summary>
+        public DateTime? LastAnnouncementAt { get; private set; }
         public DateTime CreatedAt { get; private set; }
 
         public Guid TeacherID { get; private set; }

@@ -9,6 +9,12 @@ namespace Domain.CourseManagement.Aggregate
 {
     public interface ICourseRepository : IGenericRepository<Course>
     {
+        /// <summary>
+        /// Records an announcement at <paramref name="now"/> unless the previous one was after <paramref name="notBefore"/>. One atomic
+        /// statement, so two requests at the same moment cannot both pass. Returns false when it is too soon.
+        /// </summary>
+        Task<bool> TryRegisterAnnouncementAsync(Guid courseId, DateTime now, DateTime notBefore, CancellationToken cancellationToken = default);
+
         Task<IEnumerable<Course>> GetAllCourses(
             string? title,
             decimal? price,
@@ -47,6 +53,9 @@ namespace Domain.CourseManagement.Aggregate
 
         /// <summary>True while a lesson video, a material or a course thumbnail still points at this file.</summary>
         Task<bool> IsFileInUse(string url, CancellationToken cancellationToken = default);
+
+        /// <summary>True when a lesson of another teacher already uses this stored video (by file name, however the link is spelled).</summary>
+        Task<bool> IsVideoOfAnotherTeacher(string url, Guid teacherId, CancellationToken cancellationToken = default);
 
         /// <summary>The course with its versions, chapters and violated policies, tracked so that a review is saved as a whole.</summary>
         Task<Course?> GetCourseForReview(

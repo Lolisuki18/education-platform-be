@@ -15,6 +15,22 @@ namespace Infrastructure.Implementation
     {
         public CourseRepository(EducationPlatformDBContext context) : base(context) { }
 
+        public async Task<bool> IsVideoOfAnotherTeacher(string url, Guid teacherId, CancellationToken cancellationToken = default)
+        {
+            var name = Path.GetFileNameWithoutExtension(url.Split('?', '#')[0].Replace('\\', '/')).ToLowerInvariant();
+            // Only generated names (GUID, Cloudinary id) identify one file; "intro.mp4" may well exist twice
+            if (name.Length < 20)
+                return false;
+
+            return await context.Courses.AnyAsync(c => c.TeacherID != teacherId
+                && c.Chapters.Any(ch => ch.Lessons.Any(l => l.VideoUrl.ToLower().Contains(name))), cancellationToken);
+        }
+
+        public async Task<bool> TryRegisterAnnouncementAsync(Guid courseId, DateTime now, DateTime notBefore, CancellationToken cancellationToken = default) =>
+            await context.Courses
+                .Where(c => c.CourseID == courseId && (c.LastAnnouncementAt == null || c.LastAnnouncementAt <= notBefore))
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.LastAnnouncementAt, now), cancellationToken) > 0;
+
         /// <summary>A course is always handled together with its versions: its status follows them.</summary>
         public override async Task<Course?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         {
