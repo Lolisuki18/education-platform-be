@@ -117,6 +117,19 @@ Admin tạo mã (`POST /api/admin/coupons`) giảm theo số tiền cố định
 - **Mỗi học viên dùng một mã một lần**, dù mã còn lượt. Đơn đã huỷ không tính.
 - **Mã của giáo viên:** `GET` / `POST /api/teacher/coupons` (bắt buộc `courseID` là khóa của mình), `PUT /api/teacher/coupons/{id}/status` `{ "isActive" }`. Phần giảm **trừ vào phần của giáo viên**: nền tảng vẫn nhận 15% trên giá trước khi trừ mã này, nhưng không quá số tiền học viên trả. Ví dụ giá 10.000, mã 50%: học viên trả 5.000, nền tảng 1.500, giáo viên 3.500.
 
+## 📥 Nhập câu hỏi từ file
+
+`POST /api/courses/{courseId}/lessons/{lessonId}/quizzes/import` (giáo viên của khóa, multipart, trường `file`): thêm nhiều quiz một lúc từ file CSV lưu dạng **CSV UTF-8**, ngăn cột bằng `,` hoặc `;`. Dòng đầu là tên cột; lựa chọn và đáp án ngăn nhau bằng `|`:
+
+```csv
+question,type,options,answers,note
+Thủ đô của Việt Nam?,single,Hà Nội|Huế,Hà Nội,
+Số nào chẵn?,multiple,1|2|4,2|4,Chọn nhiều
+Trái Đất hình cầu,truefalse,,true,
+```
+
+Tối đa 200 câu / 256 KB. Sai một dòng là **không nhập dòng nào** (400 kèm số dòng). Nhập lại cùng file sẽ tạo câu hỏi trùng. Như mọi thay đổi nội dung, khóa đang bán cần tạo bản nháp trước.
+
 ## 📦 Combo khóa học
 
 Giáo viên bán 2–10 khóa đang bán của mình với một giá rẻ hơn tổng giá lẻ: `GET` / `POST /api/teacher/bundles` `{ "title", "price", "courseIDs" }`, `PUT /api/teacher/bundles/{id}/status?isActive=`. Ai cũng xem được combo đang bán ở `GET /api/bundles`; học viên mua bằng `POST /api/bundles/{id}/orders`.

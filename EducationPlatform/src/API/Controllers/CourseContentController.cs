@@ -152,6 +152,27 @@ namespace API.Controllers
             return Created(command, "Quiz added.");
         }
 
+        /// <summary>
+        /// Adds many quizzes to a lesson from a CSV file (multipart, field <c>file</c>). Columns: question, type
+        /// (single, multiple, truefalse), options, answers, note; options and answers separated by |. Any bad row refuses the
+        /// whole file. Importing the same file twice adds the questions twice.
+        /// </summary>
+        [HttpPost("lessons/{lessonId:guid}/quizzes/import")]
+        [RequestSizeLimit(QuizCsv.MaxBytes + 4096)]
+        public async Task<ActionResult<ApiResponse<int>>> ImportQuizzes(Guid courseId, Guid lessonId, IFormFile file)
+        {
+            if (file == null || file.Length > QuizCsv.MaxBytes)
+                throw new Application.Exceptions.BadRequestException($"Send a CSV file of at most {QuizCsv.MaxBytes / 1024} KB.");
+
+            using var content = new MemoryStream();
+            await file.CopyToAsync(content, HttpContext.RequestAborted);
+            var command = new ImportQuizzesCommand { CourseID = courseId, LessonID = lessonId, File = content.ToArray() };
+            ReadExpectedRevision(command);
+            var added = await mediator.Send(command, HttpContext.RequestAborted);
+            Response.Headers.ETag = $"\"{command.Revision}\"";
+            return Ok(ApiResponse<int>.Success(added, "Quizzes imported."));
+        }
+
         [HttpPut("quizzes/{quizId:guid}")]
         public Task<ActionResult<ApiResponse<string>>> UpdateQuiz(Guid courseId, Guid quizId, [FromBody] UpdateQuizCommand command)
         {

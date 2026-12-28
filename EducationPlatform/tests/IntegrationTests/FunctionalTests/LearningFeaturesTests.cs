@@ -116,6 +116,25 @@ namespace IntegrationTests.FunctionalTests
         }
 
         [Fact]
+        public async Task ATeacherImportsQuizzesFromAFile_AllOrNothing()
+        {
+            var course = await PublishedCourseAsync();
+            var teacher = await TeacherAsync();
+            await DataOk(teacher.PostAsync($"/api/courses/{course.CourseId}/draft", null));
+            var lesson = await ExecuteDbContextAsync(db => db.Set<Lesson>().Where(l => l.SourceLessonID == course.PaidLesson).Select(l => l.LessonID).SingleAsync());
+
+            Task<HttpResponseMessage> Import(string csv) => teacher.PostAsync($"/api/courses/{course.CourseId}/lessons/{lesson}/quizzes/import",
+                new MultipartFormDataContent { { new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes(csv)), "file", "quiz.csv" } });
+            Task<int> CountAsync() => ExecuteDbContextAsync(db => db.Set<Quiz>().CountAsync(q => q.LessonID == lesson));
+
+            (await Import("question,type,options,answers\nOk?,single,a|b,a\nBad?,single,a|b,z")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await CountAsync()).Should().Be(0);
+
+            (await DataAsync(await Import("question,type,options,answers\nOk?,single,a|b,a\nRound?,truefalse,,true"))).GetInt32().Should().Be(2);
+            (await CountAsync()).Should().Be(2);
+        }
+
+        [Fact]
         public async Task NotesAreThePrivateOnesOfTheStudent()
         {
             var course = await PublishedCourseAsync();
